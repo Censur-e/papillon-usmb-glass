@@ -22,7 +22,11 @@ jobs:
         run: |
           npm ci
           npm run build
-          npx cap sync ios
+          if [ ! -d "ios" ]; then
+            npx cap add ios
+          else
+            npx cap sync ios
+          fi
 
       - name: Build unsigned iOS app
         run: |
