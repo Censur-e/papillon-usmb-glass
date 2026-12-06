@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { LayoutGrid, MonitorSmartphone, RefreshCw, RotateCcw, Smartphone, Users } from 'lucide-react';
+import { Copy, Download, LayoutGrid, MonitorSmartphone, RefreshCw, RotateCcw, Smartphone, Users } from 'lucide-react';
 import { DEFAULT_USMB_ADE_URL } from '../lib/icsParser';
+import { getInstalledOtaVersion, type OtaManifest } from '../lib/otaUpdater';
 import type { AccentId, AppSettings, ColorSchemePref } from '../types';
 
 interface SettingsViewProps {
@@ -8,9 +9,15 @@ interface SettingsViewProps {
   availableGroups: string[];
   isSyncing: boolean;
   lastSyncAt: number | null;
+  otaUpdate: OtaManifest | null;
+  isCheckingOta: boolean;
+  isApplyingOta: boolean;
+  otaStatusMsg: string | null;
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
   onForceSync: (customUrl?: string) => void;
   onOpenWidgetsPreview: () => void;
+  onCheckOta: () => void;
+  onApplyOta: () => void;
 }
 
 const PAPILLON_ACCENTS: { id: AccentId; label: string; color: string }[] = [
@@ -26,11 +33,19 @@ export function SettingsView({
   availableGroups,
   isSyncing,
   lastSyncAt,
+  otaUpdate,
+  isCheckingOta,
+  isApplyingOta,
+  otaStatusMsg,
   onUpdateSettings,
   onForceSync,
   onOpenWidgetsPreview,
+  onCheckOta,
+  onApplyOta,
 }: SettingsViewProps) {
   const [urlDraft, setUrlDraft] = useState(settings.adeUrl);
+  const [copiedSource, setCopiedSource] = useState(false);
+  const sidestoreSourceUrl = 'https://raw.githubusercontent.com/Censur-e/papillon-usmb-glass/main/source.json';
 
   const handleApplyUrl = (e: React.FormEvent) => {
     e.preventDefault();
@@ -197,20 +212,55 @@ export function SettingsView({
         </label>
       </div>
 
-      {/* iOS Widgets & IPA Note */}
+      {/* iOS Widgets & Updates (OTA + SideStore) */}
       <div className="ios-card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
         <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
           <Smartphone size={19} style={{ color: 'var(--accent)', flexShrink: 0, marginTop: '2px' }} />
           <div style={{ fontSize: '13px', lineHeight: 1.45, color: 'var(--text-secondary)' }}>
-            <strong style={{ color: 'var(--text-primary)' }}>Widgets iOS & Export .ipa</strong>
+            <strong style={{ color: 'var(--text-primary)' }}>Widgets iOS & Mises à jour</strong>
             <br />
-            Empaquetable via Capacitor + GitHub Actions macOS pour générer ton <code>.ipa</code> avec Live Activity, widget écran verrouillé et widget écran d&apos;accueil.
+            Version OTA installée : <strong>{getInstalledOtaVersion()}</strong>
           </div>
         </div>
+
         <button type="button" className="btn-accent" onClick={onOpenWidgetsPreview}>
           <LayoutGrid size={16} />
           Voir l&apos;aperçu des Widgets iOS
         </button>
+
+        {otaUpdate ? (
+          <button type="button" className="btn-accent" onClick={onApplyOta} disabled={isApplyingOta}>
+            <Download size={16} />
+            {isApplyingOta ? 'Installation...' : `Installer la mise à jour ${otaUpdate.version}`}
+          </button>
+        ) : (
+          <button type="button" className="btn-secondary" onClick={onCheckOta} disabled={isCheckingOta}>
+            <RefreshCw size={15} className={isCheckingOta ? 'spin' : undefined} />
+            {isCheckingOta ? 'Vérification...' : 'Vérifier les mises à jour OTA'}
+          </button>
+        )}
+
+        {otaStatusMsg && (
+          <div style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 600 }}>
+            {otaStatusMsg}
+          </div>
+        )}
+
+        <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '10px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          <div style={{ fontSize: '12.5px', fontWeight: 700 }}>Source SideStore (pour les builds .ipa)</div>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => {
+              void navigator.clipboard?.writeText(sidestoreSourceUrl);
+              setCopiedSource(true);
+              setTimeout(() => setCopiedSource(false), 2000);
+            }}
+          >
+            <Copy size={14} />
+            {copiedSource ? 'Lien SideStore copié !' : 'Copier le lien source SideStore'}
+          </button>
+        </div>
       </div>
     </div>
   );

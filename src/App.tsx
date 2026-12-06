@@ -9,6 +9,7 @@ import { WidgetsPreviewDialog } from './components/WidgetsPreviewDialog';
 import { fetchAndSyncAde, loadCachedEvents } from './lib/adeSync';
 import { formatCountdown } from './lib/dateUtils';
 import { DEFAULT_USMB_ADE_URL } from './lib/icsParser';
+import { applyOtaUpdate, checkOtaUpdate, notifyOtaReady, type OtaManifest } from './lib/otaUpdater';
 import type { AppSettings, CourseEvent, HomeworkTask, TabId } from './types';
 
 const SETTINGS_KEY = 'usmb-app-settings-v3';
@@ -52,6 +53,11 @@ export function App() {
   const [syncWarning, setSyncWarning] = useState<string | null>(null);
   const [selectedCourse, setSelectedCourse] = useState<CourseEvent | null>(null);
   const [showWidgetsPreview, setShowWidgetsPreview] = useState(false);
+
+  const [otaUpdate, setOtaUpdate] = useState<OtaManifest | null>(null);
+  const [isCheckingOta, setIsCheckingOta] = useState(false);
+  const [isApplyingOta, setIsApplyingOta] = useState(false);
+  const [otaStatusMsg, setOtaStatusMsg] = useState<string | null>(null);
 
   const [tasks, setTasks] = useState<HomeworkTask[]>(loadTasks);
   const [prefillSubject, setPrefillSubject] = useState<{
@@ -102,8 +108,33 @@ export function App() {
 
   useEffect(() => {
     void runSync();
+    void notifyOtaReady();
+    void checkOtaUpdate().then((m) => {
+      if (m) setOtaUpdate(m);
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const handleCheckOta = async () => {
+    setIsCheckingOta(true);
+    setOtaStatusMsg(null);
+    const found = await checkOtaUpdate();
+    setOtaUpdate(found);
+    setOtaStatusMsg(found ? `Mise à jour ${found.version} prête !` : 'Tu es déjà à jour.');
+    setIsCheckingOta(false);
+  };
+
+  const handleApplyOta = async () => {
+    if (!otaUpdate) return;
+    setIsApplyingOta(true);
+    setOtaStatusMsg('Téléchargement en cours...');
+    try {
+      await applyOtaUpdate(otaUpdate);
+    } catch {
+      setOtaStatusMsg('Erreur lors de la mise à jour OTA.');
+      setIsApplyingOta(false);
+    }
+  };
 
   useEffect(() => {
     if (settings.refreshMinutes <= 0) return;
@@ -206,9 +237,15 @@ export function App() {
                 availableGroups={availableGroups}
                 isSyncing={isSyncing}
                 lastSyncAt={lastSyncAt}
+                otaUpdate={otaUpdate}
+                isCheckingOta={isCheckingOta}
+                isApplyingOta={isApplyingOta}
+                otaStatusMsg={otaStatusMsg}
                 onUpdateSettings={updateSettings}
                 onForceSync={(url) => void runSync(url)}
                 onOpenWidgetsPreview={() => setShowWidgetsPreview(true)}
+                onCheckOta={() => void handleCheckOta()}
+                onApplyOta={() => void handleApplyOta()}
               />
             )}
           </main>

@@ -1,0 +1,66 @@
+import { Capacitor, CapacitorHttp } from '@capacitor/core';
+import { CapacitorUpdater } from '@capgo/capacitor-updater';
+
+const MANIFEST_URL =
+  'https://raw.githubusercontent.com/Censur-e/papillon-usmb-glass/main/ota-manifest.json';
+const OTA_VERSION_KEY = 'usmb-ota-installed-version';
+
+export interface OtaManifest {
+  version: string;
+  url: string;
+  notes?: string;
+}
+
+export async function notifyOtaReady(): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    await CapacitorUpdater.notifyAppReady();
+  } catch {
+    // ignore if not applicable
+  }
+}
+
+export function getInstalledOtaVersion(): string {
+  try {
+    return localStorage.getItem(OTA_VERSION_KEY) ?? '1.0.0';
+  } catch {
+    return '1.0.0';
+  }
+}
+
+export async function checkOtaUpdate(): Promise<OtaManifest | null> {
+  try {
+    let manifest: OtaManifest;
+    if (Capacitor.isNativePlatform()) {
+      const res = await CapacitorHttp.get({
+        url: `${MANIFEST_URL}?t=${Date.now()}`,
+        responseType: 'json',
+      });
+      if (res.status < 200 || res.status >= 300) return null;
+      manifest = typeof res.data === 'string' ? (JSON.parse(res.data) as OtaManifest) : (res.data as OtaManifest);
+    } else {
+      return null;
+    }
+
+    if (!manifest?.version || !manifest?.url) return null;
+    const current = getInstalledOtaVersion();
+    if (manifest.version === current) return null;
+    return manifest;
+  } catch {
+    return null;
+  }
+}
+
+export async function applyOtaUpdate(manifest: OtaManifest): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+  const bundle = await CapacitorUpdater.download({
+    url: manifest.url,
+    version: manifest.version,
+  });
+  try {
+    localStorage.setItem(OTA_VERSION_KEY, manifest.version);
+  } catch {
+    // ignore
+  }
+  await CapacitorUpdater.set(bundle);
+}

@@ -1,9 +1,12 @@
-name: Build iOS IPA (Unsigned)
+name: Build iOS IPA & OTA Release
 
 on:
   push:
     branches: [main, master]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build-ipa:
@@ -28,6 +31,10 @@ jobs:
             npx cap sync ios
           fi
 
+      - name: Package dist.zip for OTA updates
+        run: |
+          (cd dist && zip -r ../dist.zip .)
+
       - name: Build unsigned iOS app
         run: |
           xcodebuild \
@@ -36,6 +43,8 @@ jobs:
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath build \
+            MARKETING_VERSION="1.0.${{ github.run_number }}" \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
@@ -52,3 +61,59 @@ jobs:
         with:
           name: PapillonUSMB-ipa
           path: PapillonUSMB.ipa
+
+      - name: Publish GitHub Release & update SideStore/OTA manifests
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="1.0.${{ github.run_number }}"
+          TAG="v${VERSION}"
+          IPA_SIZE=$(stat -f%z PapillonUSMB.ipa)
+          NOW_ISO=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          REPO="${{ github.repository }}"
+
+          gh release create "$TAG" PapillonUSMB.ipa dist.zip \
+            --title "Papillon USMB $TAG" \
+            --notes "Build automatique ($TAG)" \
+            --latest
+
+          cat <<EOF > ota-manifest.json
+          {
+            "version": "${VERSION}",
+            "url": "https://github.com/${REPO}/releases/download/${TAG}/dist.zip",
+            "notes": "Mise à jour ${VERSION}"
+          }
+          EOF
+
+          cat <<EOF > source.json
+          {
+            "name": "Papillon USMB",
+            "identifier": "fr.usmb.papillonglass.source",
+            "apps": [
+              {
+                "name": "Papillon USMB",
+                "bundleIdentifier": "fr.usmb.papillonglass",
+                "developerName": "Censur-e",
+                "subtitle": "Emploi du temps ADE USMB Annecy style Papillon",
+                "localizedDescription": "Emploi du temps en direct ADE USMB Annecy avec design Papillon, Liquid Glass iOS et widgets.",
+                "tintColor": "#18a576",
+                "versions": [
+                  {
+                    "version": "${VERSION}",
+                    "date": "${NOW_ISO}",
+                    "localizedDescription": "Build ${VERSION}",
+                    "downloadURL": "https://github.com/${REPO}/releases/download/${TAG}/PapillonUSMB.ipa",
+                    "size": ${IPA_SIZE}
+                  }
+                ]
+              }
+            ]
+          }
+          EOF
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ota-manifest.json source.json
+          git commit -m "Update OTA & SideStore manifests to ${VERSION} [skip ci]" || true
+          git pull --rebase origin main || true
+          git push origin main || true
