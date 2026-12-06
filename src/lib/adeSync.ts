@@ -1,3 +1,4 @@
+import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import type { CourseEvent } from '../types';
 import { deserializeEvents, parseAdeFeed, serializeEvents } from './icsParser';
 
@@ -53,21 +54,34 @@ function detectChanges(prev: CourseEvent[], next: CourseEvent[]): { events: Cour
   return { events: annotated, changedCount };
 }
 
-export async function fetchAndSyncAde(adeUrl: string, previousEvents: CourseEvent[]): Promise<SyncResult> {
-  const isCapacitorNative =
-    typeof window !== 'undefined' &&
-    Boolean((window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.());
-
-  const fetchTarget = isCapacitorNative
-    ? adeUrl
-    : `/api/fetch-ics?url=${encodeURIComponent(adeUrl)}`;
-
-  try {
-    const res = await fetch(fetchTarget, { cache: 'no-store' });
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`);
+async function fetchRawFeedText(adeUrl: string): Promise<string> {
+  if (Capacitor.isNativePlatform()) {
+    const response = await CapacitorHttp.get({
+      url: adeUrl,
+      headers: {
+        Accept: 'text/calendar, text/xml, application/rss+xml, */*',
+      },
+      responseType: 'text',
+    });
+    if (response.status < 200 || response.status >= 300) {
+      throw new Error(`HTTP ${response.status}`);
     }
-    const text = await res.text();
+    if (typeof response.data === 'string') {
+      return response.data;
+    }
+    return String(response.data ?? '');
+  }
+
+  const res = await fetch(`/api/fetch-ics?url=${encodeURIComponent(adeUrl)}`, { cache: 'no-store' });
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status}`);
+  }
+  return await res.text();
+}
+
+export async function fetchAndSyncAde(adeUrl: string, previousEvents: CourseEvent[]): Promise<SyncResult> {
+  try {
+    const text = await fetchRawFeedText(adeUrl);
     const parsed = parseAdeFeed(text);
     if (parsed.length === 0) {
       throw new Error('Aucun cours trouvé dans le flux ADE');
