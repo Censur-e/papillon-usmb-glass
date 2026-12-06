@@ -1,0 +1,394 @@
+import { useMemo, useState } from 'react';
+import { Calendar, Check, ChevronLeft, ChevronRight, Coffee, List, MoreHorizontal, Settings2, Utensils } from 'lucide-react';
+import {
+  addDays,
+  formatDuration,
+  formatFullDate,
+  formatMonthDay,
+  startOfWeekMonday,
+  toDateKey,
+} from '../lib/dateUtils';
+import type { CourseEvent } from '../types';
+import { CourseCard } from './CourseCard';
+
+interface ScheduleViewProps {
+  events: CourseEvent[];
+  onSelectCourse: (course: CourseEvent) => void;
+  onOpenSettings: () => void;
+}
+
+export function ScheduleView({ events, onSelectCourse, onOpenSettings }: ScheduleViewProps) {
+  const [selectedDate, setSelectedDate] = useState<Date>(() => {
+    const now = new Date();
+    if (now.getDay() === 0) return addDays(now, 1);
+    return now;
+  });
+  const [viewMode, setViewMode] = useState<'list' | 'week'>('list');
+  const [showCalendarPopover, setShowCalendarPopover] = useState(false);
+  const [showMenuPopover, setShowMenuPopover] = useState(false);
+  const [calendarMonth, setCalendarMonth] = useState<Date>(
+    () => new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1),
+  );
+
+  const weekStart = useMemo(() => startOfWeekMonday(selectedDate), [selectedDate]);
+  const weekDays = useMemo(() => Array.from({ length: 6 }, (_, i) => addDays(weekStart, i)), [weekStart]);
+
+  const eventsByDay = useMemo(() => {
+    const map = new Map<string, CourseEvent[]>();
+    for (const ev of events) {
+      const k = toDateKey(ev.start);
+      const list = map.get(k) ?? [];
+      list.push(ev);
+      map.set(k, list);
+    }
+    return map;
+  }, [events]);
+
+  const selectedKey = toDateKey(selectedDate);
+  const selectedDayEvents = eventsByDay.get(selectedKey) ?? [];
+  const now = new Date();
+
+  const monthGrid = useMemo(() => {
+    const first = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1);
+    const startOffset = (first.getDay() + 6) % 7;
+    const daysInMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 0).getDate();
+    const cells: (Date | null)[] = [];
+    for (let i = 0; i < startOffset; i++) cells.push(null);
+    for (let d = 1; d <= daysInMonth; d++) {
+      cells.push(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), d));
+    }
+    return cells;
+  }, [calendarMonth]);
+
+  const monthLabel = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' }).format(calendarMonth);
+
+  return (
+    <div style={{ padding: 'calc(12px + env(safe-area-inset-top, 0px)) 14px 18px', position: 'relative', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      {/* Exact Papillon Schedule Top Bar: [Calendar]   lundi 7 décembre   [...] */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', position: 'relative' }}>
+        <button
+          type="button"
+          className="circle-btn"
+          aria-label="Ouvrir le calendrier"
+          aria-expanded={showCalendarPopover}
+          onClick={() => {
+            setShowMenuPopover(false);
+            setCalendarMonth(new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1));
+            setShowCalendarPopover((v) => !v);
+          }}
+        >
+          <Calendar size={18} />
+        </button>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <button
+            type="button"
+            onClick={() => setSelectedDate((d) => addDays(d, viewMode === 'week' ? -7 : -1))}
+            aria-label="Jour précédent"
+            style={{ border: 'none', background: 'transparent', color: 'var(--text-secondary)', cursor: 'pointer', padding: '4px' }}
+          >
+            <ChevronLeft size={16} />
+          </button>
+          <span style={{ fontSize: '15.5px', fontWeight: 700, textTransform: 'lowercase' }}>
+            {viewMode === 'week' ? `Semaine du ${formatMonthDay(weekStart)}` : formatFullDate(selectedDate)}
+          </span>
+          <button
+            type="button"
+            onClick={() => setSelectedDate((d) => addDays(d, viewMode === 'week' ? 7 : 1))}
+            aria-label="Jour suivant"
+            style={{ border: 'none', background: 'transparent', color: 'var(--text-secondary)', cursor: 'pointer', padding: '4px' }}
+          >
+            <ChevronRight size={16} />
+          </button>
+        </div>
+
+        <button
+          type="button"
+          className="circle-btn"
+          aria-label="Options d'affichage"
+          aria-expanded={showMenuPopover}
+          onClick={() => {
+            setShowCalendarPopover(false);
+            setShowMenuPopover((v) => !v);
+          }}
+        >
+          <MoreHorizontal size={18} />
+        </button>
+
+        {/* Monthly Calendar Popover (matching uploaded screenshot) */}
+        {showCalendarPopover && (
+          <div className="popover-panel" style={{ left: 0, width: '312px', padding: '18px 16px 14px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
+              <span style={{ fontSize: '16px', fontWeight: 700, textTransform: 'capitalize' }}>
+                {monthLabel}
+              </span>
+              <div style={{ display: 'flex', gap: '10px' }}>
+                <button
+                  type="button"
+                  onClick={() => setCalendarMonth((m) => new Date(m.getFullYear(), m.getMonth() - 1, 1))}
+                  style={{ border: 'none', background: 'transparent', color: 'var(--text-primary)', cursor: 'pointer' }}
+                >
+                  <ChevronLeft size={18} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCalendarMonth((m) => new Date(m.getFullYear(), m.getMonth() + 1, 1))}
+                  style={{ border: 'none', background: 'transparent', color: 'var(--text-primary)', cursor: 'pointer' }}
+                >
+                  <ChevronRight size={18} />
+                </button>
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', textAlign: 'center', fontSize: '11px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '8px' }}>
+              {['LUN.', 'MAR.', 'MER.', 'JEU.', 'VEN.', 'SAM.', 'DIM.'].map((d) => (
+                <span key={d}>{d}</span>
+              ))}
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: '5px', textAlign: 'center' }}>
+              {monthGrid.map((cell, i) => {
+                if (!cell) return <span key={`empty-${i}`} />;
+                const key = toDateKey(cell);
+                const isSelected = key === selectedKey;
+                const isToday = key === toDateKey(now);
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => {
+                      setSelectedDate(cell);
+                      setShowCalendarPopover(false);
+                    }}
+                    style={{
+                      width: '36px',
+                      height: '36px',
+                      margin: 'auto',
+                      borderRadius: '999px',
+                      border: 'none',
+                      cursor: 'pointer',
+                      fontSize: '15px',
+                      fontWeight: isSelected || isToday ? 700 : 500,
+                      background: isSelected
+                        ? 'var(--text-primary)'
+                        : isToday
+                          ? 'rgba(239, 68, 68, 0.14)'
+                          : 'transparent',
+                      color: isSelected
+                        ? 'var(--bg-canvas)'
+                        : isToday
+                          ? '#dc2626'
+                          : 'var(--text-primary)',
+                    }}
+                  >
+                    {cell.getDate()}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                const today = new Date();
+                setSelectedDate(today);
+                setCalendarMonth(new Date(today.getFullYear(), today.getMonth(), 1));
+                setShowCalendarPopover(false);
+              }}
+              style={{
+                marginTop: '12px',
+                width: '100%',
+                border: 'none',
+                background: 'transparent',
+                color: '#c2410c',
+                fontSize: '14.5px',
+                fontWeight: 600,
+                cursor: 'pointer',
+                padding: '6px',
+              }}
+            >
+              Aujourd&apos;hui
+            </button>
+          </div>
+        )}
+
+        {/* Affichage Menu Popover */}
+        {showMenuPopover && (
+          <div className="popover-panel" style={{ right: 0, width: '215px', padding: '8px' }}>
+            <div style={{ padding: '6px 12px', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)' }}>
+              Affichage
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setViewMode('list');
+                setShowMenuPopover(false);
+              }}
+              style={{
+                width: '100%',
+                border: 'none',
+                background: 'transparent',
+                color: 'var(--text-primary)',
+                padding: '10px 12px',
+                borderRadius: '12px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '10px',
+                fontSize: '14px',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              <span style={{ width: '16px' }}>{viewMode === 'list' && <Check size={15} />}</span>
+              <List size={16} />
+              Liste
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setViewMode('week');
+                setShowMenuPopover(false);
+              }}
+              style={{
+                width: '100%',
+                border: 'none',
+                background: 'transparent',
+                color: 'var(--text-primary)',
+                padding: '10px 12px',
+                borderRadius: '12px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '10px',
+                fontSize: '14px',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              <span style={{ width: '16px' }}>{viewMode === 'week' && <Check size={15} />}</span>
+              <Calendar size={16} />
+              Semaine
+            </button>
+            <div style={{ height: '1px', background: 'var(--border-subtle)', margin: '6px 8px' }} />
+            <button
+              type="button"
+              onClick={() => {
+                setShowMenuPopover(false);
+                onOpenSettings();
+              }}
+              style={{
+                width: '100%',
+                border: 'none',
+                background: 'transparent',
+                color: 'var(--text-primary)',
+                padding: '10px 12px',
+                borderRadius: '12px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '10px',
+                fontSize: '14px',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              <span style={{ width: '16px' }} />
+              <Settings2 size={16} />
+              Gestion des iCal
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* List View directly under header (matching Images 3 & 4) */}
+      {viewMode === 'list' && (
+        selectedDayEvents.length > 0 ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            {selectedDayEvents.map((course, idx) => {
+              const prev = idx > 0 ? selectedDayEvents[idx - 1] : null;
+              const gapMs = prev ? course.start.getTime() - prev.end.getTime() : 0;
+              const isLunch =
+                prev &&
+                prev.end.getHours() >= 11 &&
+                prev.end.getHours() <= 13 &&
+                gapMs >= 45 * 60 * 1000;
+              const isCurrent = course.start <= now && course.end > now;
+
+              return (
+                <div key={course.id} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  {gapMs >= 25 * 60 * 1000 && (
+                    <div className="course-row">
+                      <div />
+                      <div
+                        className="ios-card"
+                        style={{
+                          padding: '10px 14px',
+                          borderRadius: '999px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          fontSize: '13.5px',
+                          fontWeight: 600,
+                        }}
+                      >
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                          {isLunch ? <Utensils size={15} /> : <Coffee size={15} />}
+                          {isLunch ? 'Pause méridienne' : 'Pause'}
+                        </span>
+                        <span style={{ color: 'var(--text-secondary)', fontSize: '12.5px' }}>
+                          {formatDuration(gapMs)}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                  <CourseCard course={course} isCurrent={isCurrent} onSelect={onSelectCourse} />
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="ios-card" style={{ padding: '28px 18px', textAlign: 'center', color: 'var(--text-secondary)' }}>
+            <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '4px' }}>
+              Aucun cours ce jour
+            </div>
+            <div style={{ fontSize: '13px' }}>Utilise le calendrier en haut à gauche pour naviguer.</div>
+          </div>
+        )
+      )}
+
+      {/* Week View */}
+      {viewMode === 'week' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          {weekDays.map((day) => {
+            const key = toDateKey(day);
+            const list = eventsByDay.get(key) ?? [];
+            return (
+              <div key={key} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0 4px' }}>
+                  <span style={{ fontSize: '14px', fontWeight: 800, textTransform: 'capitalize' }}>
+                    {formatFullDate(day)}
+                  </span>
+                  <span style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                    {list.length} cours
+                  </span>
+                </div>
+                {list.length > 0 ? (
+                  list.map((c) => (
+                    <CourseCard
+                      key={c.id}
+                      course={c}
+                      isCurrent={c.start <= now && c.end > now}
+                      onSelect={onSelectCourse}
+                    />
+                  ))
+                ) : (
+                  <div className="ios-card" style={{ padding: '10px 14px', fontSize: '13px', color: 'var(--text-muted)' }}>
+                    Aucun cours
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

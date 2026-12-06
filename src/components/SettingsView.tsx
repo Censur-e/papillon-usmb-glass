@@ -1,0 +1,217 @@
+import { useState } from 'react';
+import { LayoutGrid, MonitorSmartphone, RefreshCw, RotateCcw, Smartphone, Users } from 'lucide-react';
+import { DEFAULT_USMB_ADE_URL } from '../lib/icsParser';
+import type { AccentId, AppSettings, ColorSchemePref } from '../types';
+
+interface SettingsViewProps {
+  settings: AppSettings;
+  availableGroups: string[];
+  isSyncing: boolean;
+  lastSyncAt: number | null;
+  onUpdateSettings: (patch: Partial<AppSettings>) => void;
+  onForceSync: (customUrl?: string) => void;
+  onOpenWidgetsPreview: () => void;
+}
+
+const PAPILLON_ACCENTS: { id: AccentId; label: string; color: string }[] = [
+  { id: 'emerald', label: 'Papillon', color: '#18a576' },
+  { id: 'blue', label: 'Bleu', color: '#007aff' },
+  { id: 'amber', label: 'Ambre', color: '#d97706' },
+  { id: 'rose', label: 'Rose', color: '#db2777' },
+  { id: 'violet', label: 'Violet', color: '#7c3aed' },
+];
+
+export function SettingsView({
+  settings,
+  availableGroups,
+  isSyncing,
+  lastSyncAt,
+  onUpdateSettings,
+  onForceSync,
+  onOpenWidgetsPreview,
+}: SettingsViewProps) {
+  const [urlDraft, setUrlDraft] = useState(settings.adeUrl);
+
+  const handleApplyUrl = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = urlDraft.trim();
+    if (!cleaned) return;
+    onUpdateSettings({ adeUrl: cleaned });
+    onForceSync(cleaned);
+  };
+
+  return (
+    <div style={{ padding: 'calc(14px + env(safe-area-inset-top, 0px)) 14px 20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      <h1 style={{ margin: 0, fontSize: '24px', fontWeight: 800 }}>Réglages</h1>
+
+      {/* ADE iCal Feed */}
+      <form onSubmit={handleApplyUrl} className="ios-card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <h3 style={{ margin: 0, fontSize: '15.5px', fontWeight: 700 }}>Gestion des iCal ADE</h3>
+          {lastSyncAt && (
+            <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
+              {new Date(lastSyncAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+            </span>
+          )}
+        </div>
+
+        <input
+          className="ios-input"
+          type="url"
+          value={urlDraft}
+          onChange={(e) => setUrlDraft(e.target.value)}
+          placeholder="https://ade-usmb-ro.grenet.fr/..."
+          aria-label="URL du flux ADE"
+        />
+
+        <div style={{ display: 'flex', gap: '8px' }}>
+          <button type="submit" className="btn-accent" disabled={isSyncing} style={{ flex: 1 }}>
+            <RefreshCw size={15} className={isSyncing ? 'spin' : undefined} />
+            {isSyncing ? 'Synchro...' : 'Synchroniser'}
+          </button>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => {
+              setUrlDraft(DEFAULT_USMB_ADE_URL);
+              onUpdateSettings({ adeUrl: DEFAULT_USMB_ADE_URL });
+              onForceSync(DEFAULT_USMB_ADE_URL);
+            }}
+          >
+            <RotateCcw size={14} /> RT1 Démo
+          </button>
+        </div>
+
+        <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '13.5px', fontWeight: 600 }}>
+          Rafraîchissement auto
+          <select
+            className="ios-select"
+            style={{ width: 'auto', padding: '6px 10px' }}
+            value={settings.refreshMinutes}
+            onChange={(e) => onUpdateSettings({ refreshMinutes: Number(e.target.value) })}
+          >
+            <option value={1}>1 min</option>
+            <option value={5}>5 min</option>
+            <option value={15}>15 min</option>
+            <option value={0}>Manuel</option>
+          </select>
+        </label>
+      </form>
+
+      {/* Group Filter */}
+      <div className="ios-card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <Users size={17} style={{ color: 'var(--text-secondary)' }} />
+          <h3 style={{ margin: 0, fontSize: '15.5px', fontWeight: 700 }}>Groupe ADE</h3>
+        </div>
+        <select
+          className="ios-select"
+          value={settings.selectedGroup}
+          onChange={(e) => onUpdateSettings({ selectedGroup: e.target.value })}
+        >
+          <option value="ALL">Tous les groupes ({availableGroups.length})</option>
+          {availableGroups.map((g) => (
+            <option key={g} value={g}>
+              {g}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {/* Papillon Color Picker (matching Image 2) */}
+      <div className="ios-card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        <h3 style={{ margin: 0, fontSize: '15.5px', fontWeight: 700 }}>Thème & Couleur favorite</h3>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px' }}>
+          {(
+            [
+              { id: 'light dark', label: 'Système' },
+              { id: 'light', label: 'Clair' },
+              { id: 'dark', label: 'Sombre' },
+            ] as { id: ColorSchemePref; label: string }[]
+          ).map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => onUpdateSettings({ colorScheme: opt.id })}
+              style={{
+                border: '1px solid var(--border-subtle)',
+                borderRadius: '12px',
+                padding: '9px 6px',
+                fontSize: '13px',
+                fontWeight: 700,
+                cursor: 'pointer',
+                background: settings.colorScheme === opt.id ? 'var(--accent)' : 'var(--bg-canvas)',
+                color: settings.colorScheme === opt.id ? '#fff' : 'var(--text-primary)',
+              }}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+
+        <div style={{ display: 'flex', justifyContent: 'space-around', alignItems: 'center', padding: '4px 0' }}>
+          {PAPILLON_ACCENTS.map((acc) => {
+            const active = settings.accent === acc.id;
+            return (
+              <button
+                key={acc.id}
+                type="button"
+                aria-label={acc.label}
+                onClick={() => onUpdateSettings({ accent: acc.id })}
+                style={{
+                  width: '36px',
+                  height: '36px',
+                  borderRadius: '999px',
+                  border: active ? `3px solid ${acc.color}` : '2px solid transparent',
+                  padding: '3px',
+                  background: 'transparent',
+                  cursor: 'pointer',
+                  display: 'grid',
+                  placeItems: 'center',
+                }}
+              >
+                <span
+                  style={{
+                    width: '100%',
+                    height: '100%',
+                    borderRadius: '999px',
+                    background: acc.color,
+                  }}
+                />
+              </button>
+            );
+          })}
+        </div>
+
+        <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '13.5px', fontWeight: 600 }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+            <MonitorSmartphone size={16} /> Cadre iPhone (sur PC)
+          </span>
+          <input
+            type="checkbox"
+            checked={settings.phoneFrame}
+            onChange={(e) => onUpdateSettings({ phoneFrame: e.target.checked })}
+            style={{ width: '18px', height: '18px' }}
+          />
+        </label>
+      </div>
+
+      {/* iOS Widgets & IPA Note */}
+      <div className="ios-card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
+          <Smartphone size={19} style={{ color: 'var(--accent)', flexShrink: 0, marginTop: '2px' }} />
+          <div style={{ fontSize: '13px', lineHeight: 1.45, color: 'var(--text-secondary)' }}>
+            <strong style={{ color: 'var(--text-primary)' }}>Widgets iOS & Export .ipa</strong>
+            <br />
+            Empaquetable via Capacitor + GitHub Actions macOS pour générer ton <code>.ipa</code> avec Live Activity, widget écran verrouillé et widget écran d&apos;accueil.
+          </div>
+        </div>
+        <button type="button" className="btn-accent" onClick={onOpenWidgetsPreview}>
+          <LayoutGrid size={16} />
+          Voir l&apos;aperçu des Widgets iOS
+        </button>
+      </div>
+    </div>
+  );
+}

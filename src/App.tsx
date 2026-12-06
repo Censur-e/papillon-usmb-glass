@@ -1,0 +1,350 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Calendar, CheckSquare, Clock, Home, MapPin, Settings } from 'lucide-react';
+import { CourseDetailDialog } from './components/CourseDetailDialog';
+import { HomeView } from './components/HomeView';
+import { ScheduleView } from './components/ScheduleView';
+import { SettingsView } from './components/SettingsView';
+import { TasksView } from './components/TasksView';
+import { WidgetsPreviewDialog } from './components/WidgetsPreviewDialog';
+import { fetchAndSyncAde, loadCachedEvents } from './lib/adeSync';
+import { formatCountdown } from './lib/dateUtils';
+import { DEFAULT_USMB_ADE_URL } from './lib/icsParser';
+import type { AppSettings, CourseEvent, HomeworkTask, TabId } from './types';
+
+const SETTINGS_KEY = 'usmb-app-settings-v3';
+const TASKS_KEY = 'usmb-app-tasks-v1';
+
+const DEFAULT_SETTINGS: AppSettings = {
+  adeUrl: DEFAULT_USMB_ADE_URL,
+  refreshMinutes: 5,
+  selectedGroup: 'ALL',
+  colorScheme: 'light',
+  accent: 'emerald',
+  phoneFrame: true,
+};
+
+function loadSettings(): AppSettings {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (!raw) return DEFAULT_SETTINGS;
+    return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
+}
+
+function loadTasks(): HomeworkTask[] {
+  try {
+    const raw = localStorage.getItem(TASKS_KEY);
+    if (!raw) return [];
+    return JSON.parse(raw) as HomeworkTask[];
+  } catch {
+    return [];
+  }
+}
+
+export function App() {
+  const [settings, setSettings] = useState<AppSettings>(loadSettings);
+  const [activeTab, setActiveTab] = useState<TabId>('home');
+  const [events, setEvents] = useState<CourseEvent[]>(() => loadCachedEvents().events);
+  const [lastSyncAt, setLastSyncAt] = useState<number | null>(() => loadCachedEvents().syncedAt);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [syncWarning, setSyncWarning] = useState<string | null>(null);
+  const [selectedCourse, setSelectedCourse] = useState<CourseEvent | null>(null);
+  const [showWidgetsPreview, setShowWidgetsPreview] = useState(false);
+
+  const [tasks, setTasks] = useState<HomeworkTask[]>(loadTasks);
+  const [prefillSubject, setPrefillSubject] = useState<{
+    code: string;
+    title: string;
+    colorHex: string;
+  } | null>(null);
+
+  useEffect(() => {
+    document.documentElement.dataset.accent = settings.accent;
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
+    if (meta) {
+      meta.content = settings.colorScheme;
+    }
+    try {
+      if (settings.colorScheme === 'light dark') {
+        localStorage.removeItem('usmb-color-scheme');
+      } else {
+        localStorage.setItem('usmb-color-scheme', settings.colorScheme);
+      }
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    } catch {
+      // ignore
+    }
+  }, [settings]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(TASKS_KEY, JSON.stringify(tasks));
+    } catch {
+      // ignore
+    }
+  }, [tasks]);
+
+  const runSync = useCallback(
+    async (customUrl?: string) => {
+      const targetUrl = customUrl ?? settings.adeUrl;
+      if (!targetUrl) return;
+      setIsSyncing(true);
+      const result = await fetchAndSyncAde(targetUrl, events);
+      setEvents(result.events);
+      setLastSyncAt(result.syncedAt);
+      setSyncWarning(result.error ?? null);
+      setIsSyncing(false);
+    },
+    [settings.adeUrl, events],
+  );
+
+  useEffect(() => {
+    void runSync();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (settings.refreshMinutes <= 0) return;
+    const ms = settings.refreshMinutes * 60 * 1000;
+    const id = window.setInterval(() => {
+      void runSync();
+    }, ms);
+    return () => window.clearInterval(id);
+  }, [settings.refreshMinutes, runSync]);
+
+  const availableGroups = useMemo(() => {
+    const set = new Set<string>();
+    for (const ev of events) {
+      for (const g of ev.groups) set.add(g);
+    }
+    return Array.from(set).sort();
+  }, [events]);
+
+  const filteredEvents = useMemo(() => {
+    if (settings.selectedGroup === 'ALL') return events;
+    return events.filter(
+      (ev) => ev.groups.length === 0 || ev.groups.includes(settings.selectedGroup),
+    );
+  }, [events, settings.selectedGroup]);
+
+  const now = new Date();
+  const nextOrCurrent = useMemo(
+    () =>
+      filteredEvents.find((e) => e.start <= now && e.end > now) ??
+      filteredEvents.find((e) => e.start > now) ??
+      null,
+    [filteredEvents, now],
+  );
+
+  const updateSettings = (patch: Partial<AppSettings>) => {
+    setSettings((prev) => ({ ...prev, ...patch }));
+  };
+
+  const handleAddTask = (task: Omit<HomeworkTask, 'id' | 'createdAt' | 'completed'>) => {
+    const newTask: HomeworkTask = {
+      ...task,
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      completed: false,
+      createdAt: Date.now(),
+    };
+    setTasks((prev) => [newTask, ...prev]);
+  };
+
+  const handleToggleTask = (id: string) => {
+    setTasks((prev) => prev.map((t) => (t.id === id ? { ...t, completed: !t.completed } : t)));
+  };
+
+  const handleDeleteTask = (id: string) => {
+    setTasks((prev) => prev.filter((t) => t.id !== id));
+  };
+
+  return (
+    <>
+      <div className={`app-viewport ${settings.phoneFrame ? 'phone-frame' : ''}`}>
+        <div className="app-shell">
+          <main style={{ flex: 1 }}>
+            {activeTab === 'home' && (
+              <HomeView
+                events={filteredEvents}
+                tasks={tasks}
+                isSyncing={isSyncing}
+                lastSyncAt={lastSyncAt}
+                syncWarning={syncWarning}
+                onSync={() => void runSync()}
+                onSelectCourse={setSelectedCourse}
+                onToggleTask={handleToggleTask}
+                onNavigateTab={(tab) => setActiveTab(tab)}
+                onOpenWidgetsPreview={() => setShowWidgetsPreview(true)}
+              />
+            )}
+
+            {activeTab === 'schedule' && (
+              <ScheduleView
+                events={filteredEvents}
+                onSelectCourse={setSelectedCourse}
+                onOpenSettings={() => setActiveTab('settings')}
+              />
+            )}
+
+            {activeTab === 'tasks' && (
+              <TasksView
+                tasks={tasks}
+                events={filteredEvents}
+                prefillSubject={prefillSubject}
+                onClearPrefill={() => setPrefillSubject(null)}
+                onAddTask={handleAddTask}
+                onToggleTask={handleToggleTask}
+                onDeleteTask={handleDeleteTask}
+              />
+            )}
+
+            {activeTab === 'settings' && (
+              <SettingsView
+                settings={settings}
+                availableGroups={availableGroups}
+                isSyncing={isSyncing}
+                lastSyncAt={lastSyncAt}
+                onUpdateSettings={updateSettings}
+                onForceSync={(url) => void runSync(url)}
+                onOpenWidgetsPreview={() => setShowWidgetsPreview(true)}
+              />
+            )}
+          </main>
+
+          {/* Bottom Floating Dock: Next Course Mini-Pill + Liquid Glass Tab Bar (matching Images 1, 3, 4) */}
+          <div className="bottom-dock">
+            {nextOrCurrent && activeTab !== 'settings' && (
+              <button
+                type="button"
+                className="next-course-pill pressable"
+                onClick={() => setSelectedCourse(nextOrCurrent)}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                  <span
+                    style={{
+                      width: '3.5px',
+                      height: '24px',
+                      borderRadius: '999px',
+                      background: nextOrCurrent.palette.accent,
+                      flexShrink: 0,
+                    }}
+                  />
+                  <span style={{ fontSize: '18px', flexShrink: 0 }}>{nextOrCurrent.emoji}</span>
+                  <div style={{ minWidth: 0 }}>
+                    <div
+                      style={{
+                        fontSize: '13px',
+                        fontWeight: 700,
+                        color: 'var(--text-primary)',
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                      }}
+                    >
+                      {nextOrCurrent.subjectTitle}
+                    </div>
+                    <div
+                      style={{
+                        fontSize: '11.5px',
+                        color: 'var(--text-secondary)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      <MapPin size={11} />
+                      {nextOrCurrent.rooms[0]?.name ?? 'ADE'}
+                      {nextOrCurrent.teachers[0] ? ` · ${nextOrCurrent.teachers[0]}` : ''}
+                    </div>
+                  </div>
+                </div>
+
+                <span
+                  style={{
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    color: nextOrCurrent.palette.accent,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    flexShrink: 0,
+                  }}
+                >
+                  <Clock size={12} />
+                  {nextOrCurrent.start <= now
+                    ? 'En cours'
+                    : formatCountdown(nextOrCurrent.start.getTime() - now.getTime())}
+                </span>
+              </button>
+            )}
+
+            <nav aria-label="Navigation principale">
+              <div
+                className="floating-tabbar"
+                style={
+                  {
+                    '--active-idx': ['home', 'schedule', 'tasks', 'settings'].indexOf(activeTab),
+                  } as React.CSSProperties
+                }
+              >
+                <div className="tab-glass-indicator" aria-hidden="true" />
+                <button
+                  type="button"
+                  className={`tab-btn ${activeTab === 'home' ? 'active' : ''}`}
+                  onClick={() => setActiveTab('home')}
+                >
+                  <Home size={19} />
+                  Accueil
+                </button>
+                <button
+                  type="button"
+                  className={`tab-btn ${activeTab === 'schedule' ? 'active' : ''}`}
+                  onClick={() => setActiveTab('schedule')}
+                >
+                  <Calendar size={19} />
+                  Cours
+                </button>
+                <button
+                  type="button"
+                  className={`tab-btn ${activeTab === 'tasks' ? 'active' : ''}`}
+                  onClick={() => setActiveTab('tasks')}
+                >
+                  <CheckSquare size={19} />
+                  Tâches
+                </button>
+                <button
+                  type="button"
+                  className={`tab-btn ${activeTab === 'settings' ? 'active' : ''}`}
+                  onClick={() => setActiveTab('settings')}
+                >
+                  <Settings size={19} />
+                  Réglages
+                </button>
+              </div>
+            </nav>
+          </div>
+        </div>
+      </div>
+
+      <CourseDetailDialog
+        course={selectedCourse}
+        onClose={() => setSelectedCourse(null)}
+        onAddTaskForCourse={(c) => {
+          setPrefillSubject({ code: c.subjectCode, title: c.subjectTitle, colorHex: c.colorHex });
+          setActiveTab('tasks');
+        }}
+      />
+
+      <WidgetsPreviewDialog
+        open={showWidgetsPreview}
+        events={filteredEvents}
+        onClose={() => setShowWidgetsPreview(false)}
+      />
+    </>
+  );
+}
+
+export default App;
