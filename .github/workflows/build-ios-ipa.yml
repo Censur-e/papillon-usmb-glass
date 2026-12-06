@@ -22,6 +22,8 @@ jobs:
           cache: npm
 
       - name: Install dependencies & build web bundle
+        env:
+          VITE_APP_VERSION: "1.0.${{ github.run_number }}"
         run: |
           npm ci
           npm run build

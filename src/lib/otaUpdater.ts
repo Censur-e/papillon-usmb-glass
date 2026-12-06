@@ -20,11 +20,13 @@ export async function notifyOtaReady(): Promise<void> {
   }
 }
 
+export const BUILTIN_APP_VERSION: string = import.meta.env.VITE_APP_VERSION || '1.0.0';
+
 export function getInstalledOtaVersion(): string {
   try {
-    return localStorage.getItem(OTA_VERSION_KEY) ?? '1.0.0';
+    return localStorage.getItem(OTA_VERSION_KEY) ?? BUILTIN_APP_VERSION;
   } catch {
-    return '1.0.0';
+    return BUILTIN_APP_VERSION;
   }
 }
 

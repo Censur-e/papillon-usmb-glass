@@ -130,8 +130,9 @@ export function App() {
     setOtaStatusMsg('Téléchargement en cours...');
     try {
       await applyOtaUpdate(otaUpdate);
-    } catch {
-      setOtaStatusMsg('Erreur lors de la mise à jour OTA.');
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : JSON.stringify(err);
+      setOtaStatusMsg(`Erreur OTA : ${detail}`);
       setIsApplyingOta(false);
     }
   };
