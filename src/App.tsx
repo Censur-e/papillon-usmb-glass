@@ -53,6 +53,14 @@ export function App() {
   const [syncWarning, setSyncWarning] = useState<string | null>(null);
   const [selectedCourse, setSelectedCourse] = useState<CourseEvent | null>(null);
   const [showWidgetsPreview, setShowWidgetsPreview] = useState(false);
+  const [isTabMorphing, setIsTabMorphing] = useState(false);
+
+  const switchTab = (tab: TabId) => {
+    if (tab === activeTab) return;
+    setIsTabMorphing(true);
+    setActiveTab(tab);
+    window.setTimeout(() => setIsTabMorphing(false), 340);
+  };
 
   const [otaUpdate, setOtaUpdate] = useState<OtaManifest | null>(null);
   const [isCheckingOta, setIsCheckingOta] = useState(false);
@@ -321,7 +329,7 @@ export function App() {
 
             <nav aria-label="Navigation principale">
               <div
-                className="floating-tabbar"
+                className={`floating-tabbar ${isTabMorphing ? 'morphing' : ''}`}
                 style={
                   {
                     '--active-idx': ['home', 'schedule', 'tasks', 'settings'].indexOf(activeTab),
@@ -332,7 +340,7 @@ export function App() {
                 <button
                   type="button"
                   className={`tab-btn ${activeTab === 'home' ? 'active' : ''}`}
-                  onClick={() => setActiveTab('home')}
+                  onClick={() => switchTab('home')}
                 >
                   <Home size={19} />
                   Accueil
@@ -340,7 +348,7 @@ export function App() {
                 <button
                   type="button"
                   className={`tab-btn ${activeTab === 'schedule' ? 'active' : ''}`}
-                  onClick={() => setActiveTab('schedule')}
+                  onClick={() => switchTab('schedule')}
                 >
                   <Calendar size={19} />
                   Cours
@@ -348,7 +356,7 @@ export function App() {
                 <button
                   type="button"
                   className={`tab-btn ${activeTab === 'tasks' ? 'active' : ''}`}
-                  onClick={() => setActiveTab('tasks')}
+                  onClick={() => switchTab('tasks')}
                 >
                   <CheckSquare size={19} />
                   Tâches
@@ -356,7 +364,7 @@ export function App() {
                 <button
                   type="button"
                   className={`tab-btn ${activeTab === 'settings' ? 'active' : ''}`}
-                  onClick={() => setActiveTab('settings')}
+                  onClick={() => switchTab('settings')}
                 >
                   <Settings size={19} />
                   Réglages
