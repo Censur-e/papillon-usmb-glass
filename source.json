@@ -12,13 +12,13 @@
       "tintColor": "#18a576",
       "versions": [
         {
-          "version": "1.0.20",
-          "buildVersion": "20",
+          "version": "1.0.22",
+          "buildVersion": "22",
           "minOSVersion": "15.0",
-          "date": "2026-12-07T20:48:45Z",
-          "localizedDescription": "Build 1.0.20",
-          "downloadURL": "https://github.com/Censur-e/papillon-usmb-glass/releases/download/v1.0.20/PapillonUSMB.ipa",
-          "size": 5006390
+          "date": "2026-12-07T21:06:17Z",
+          "localizedDescription": "Build 1.0.22",
+          "downloadURL": "https://github.com/Censur-e/papillon-usmb-glass/releases/download/v1.0.22/PapillonUSMB.ipa",
+          "size": 5007417
         }
       ]
     }
