@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
-import { Calendar, Check, ChevronLeft, ChevronRight, Coffee, List, MoreHorizontal, Settings2, Utensils } from 'lucide-react';
+import { Calendar, Check, ChevronLeft, ChevronRight, Coffee, List, MoreHorizontal, Settings2, Users, Utensils } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import { fetchAndSyncAde } from '../lib/adeSync';
 import {
   addDays,
   formatDuration,
@@ -14,11 +15,16 @@ import { CourseCard } from './CourseCard';
 
 interface ScheduleViewProps {
   events: CourseEvent[];
+  allEvents: CourseEvent[];
+  availableGroups: string[];
   onSelectCourse: (course: CourseEvent) => void;
   onOpenSettings: () => void;
 }
 
-export function ScheduleView({ events, onSelectCourse, onOpenSettings }: ScheduleViewProps) {
+const FRIEND_URL_KEY = 'usmb-friend-ade-url-v1';
+const FRIEND_LABEL_KEY = 'usmb-friend-label-v1';
+
+export function ScheduleView({ events, allEvents, availableGroups, onSelectCourse, onOpenSettings }: ScheduleViewProps) {
   const [selectedDate, setSelectedDate] = useState<Date>(() => {
     const now = new Date();
     if (now.getDay() === 0) return addDays(now, 1);
@@ -27,6 +33,12 @@ export function ScheduleView({ events, onSelectCourse, onOpenSettings }: Schedul
   const [viewMode, setViewMode] = useState<'list' | 'week'>('list');
   const [showCalendarPopover, setShowCalendarPopover] = useState(false);
   const [showMenuPopover, setShowMenuPopover] = useState(false);
+  const [showGroupPopover, setShowGroupPopover] = useState(false);
+  const [peekMode, setPeekMode] = useState<'me' | 'friend' | string>('me');
+  const [friendUrl, setFriendUrl] = useState(() => localStorage.getItem(FRIEND_URL_KEY) ?? '');
+  const [friendLabel, setFriendLabel] = useState(() => localStorage.getItem(FRIEND_LABEL_KEY) ?? 'A2');
+  const [friendEvents, setFriendEvents] = useState<CourseEvent[]>([]);
+  const [loadingFriend, setLoadingFriend] = useState(false);
   const [calendarMonth, setCalendarMonth] = useState<Date>(
     () => new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1),
   );
@@ -40,16 +52,36 @@ export function ScheduleView({ events, onSelectCourse, onOpenSettings }: Schedul
   const weekStart = useMemo(() => startOfWeekMonday(selectedDate), [selectedDate]);
   const weekDays = useMemo(() => Array.from({ length: 6 }, (_, i) => addDays(weekStart, i)), [weekStart]);
 
+  const activeEvents = useMemo(() => {
+    if (peekMode === 'me') return events;
+    if (peekMode === 'friend') return friendEvents;
+    return allEvents.filter((ev) => ev.groups.length === 0 || ev.groups.includes(peekMode));
+  }, [peekMode, events, friendEvents, allEvents]);
+
+  const handleLoadFriendUrl = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = friendUrl.trim();
+    if (!cleaned) return;
+    localStorage.setItem(FRIEND_URL_KEY, cleaned);
+    localStorage.setItem(FRIEND_LABEL_KEY, friendLabel.trim() || 'A2');
+    setLoadingFriend(true);
+    const res = await fetchAndSyncAde(cleaned, []);
+    setFriendEvents(res.events);
+    setPeekMode('friend');
+    setLoadingFriend(false);
+    setShowGroupPopover(false);
+  };
+
   const eventsByDay = useMemo(() => {
     const map = new Map<string, CourseEvent[]>();
-    for (const ev of events) {
+    for (const ev of activeEvents) {
       const k = toDateKey(ev.start);
       const list = map.get(k) ?? [];
       list.push(ev);
       map.set(k, list);
     }
     return map;
-  }, [events]);
+  }, [activeEvents]);
 
   const selectedKey = toDateKey(selectedDate);
   const selectedDayEvents = eventsByDay.get(selectedKey) ?? [];
@@ -80,6 +112,7 @@ export function ScheduleView({ events, onSelectCourse, onOpenSettings }: Schedul
           aria-expanded={showCalendarPopover}
           onClick={() => {
             setShowMenuPopover(false);
+            setShowGroupPopover(false);
             setCalendarMonth(new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1));
             setShowCalendarPopover((v) => !v);
           }}
@@ -109,18 +142,145 @@ export function ScheduleView({ events, onSelectCourse, onOpenSettings }: Schedul
           </button>
         </div>
 
-        <button
-          type="button"
-          className="circle-btn"
-          aria-label="Options d'affichage"
-          aria-expanded={showMenuPopover}
-          onClick={() => {
-            setShowCalendarPopover(false);
-            setShowMenuPopover((v) => !v);
-          }}
-        >
-          <MoreHorizontal size={18} />
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <button
+            type="button"
+            className="circle-btn"
+            aria-label="Voir un autre groupe"
+            onClick={() => {
+              setShowCalendarPopover(false);
+              setShowMenuPopover(false);
+              setShowGroupPopover((v) => !v);
+            }}
+            style={{
+              width: peekMode === 'me' ? '38px' : 'auto',
+              padding: peekMode === 'me' ? 0 : '0 10px',
+              gap: '5px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderColor: peekMode !== 'me' ? 'var(--accent)' : undefined,
+              color: peekMode !== 'me' ? 'var(--accent)' : undefined,
+              fontSize: '12px',
+              fontWeight: 700,
+            }}
+          >
+            <Users size={16} />
+            {peekMode !== 'me' && (
+              <span>{peekMode === 'friend' ? friendLabel || 'A2' : peekMode}</span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            className="circle-btn"
+            aria-label="Options d'affichage"
+            aria-expanded={showMenuPopover}
+            onClick={() => {
+              setShowCalendarPopover(false);
+              setShowGroupPopover(false);
+              setShowMenuPopover((v) => !v);
+            }}
+          >
+            <MoreHorizontal size={18} />
+          </button>
+        </div>
+
+        {/* Discreet Group / Friend Switcher Popover */}
+        <AnimatePresence>
+          {showGroupPopover && (
+            <motion.div
+              className="popover-panel"
+              style={{ right: 0, width: '255px', padding: '12px', transformOrigin: 'top right' }}
+              initial={{ opacity: 0, scale: 0.92, y: -6 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.94, y: -4 }}
+              transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
+            >
+              <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '8px' }}>
+                Emploi du temps affiché
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setPeekMode('me');
+                  setShowGroupPopover(false);
+                }}
+                style={{
+                  width: '100%',
+                  border: 'none',
+                  background: peekMode === 'me' ? 'var(--accent-soft)' : 'transparent',
+                  color: peekMode === 'me' ? 'var(--accent)' : 'var(--text-primary)',
+                  padding: '8px 10px',
+                  borderRadius: '10px',
+                  textAlign: 'left',
+                  fontSize: '13px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <span>Mon emploi du temps</span>
+                {peekMode === 'me' && <Check size={14} />}
+              </button>
+
+              {availableGroups.map((g) => (
+                <button
+                  key={g}
+                  type="button"
+                  onClick={() => {
+                    setPeekMode(g);
+                    setShowGroupPopover(false);
+                  }}
+                  style={{
+                    width: '100%',
+                    border: 'none',
+                    background: peekMode === g ? 'var(--accent-soft)' : 'transparent',
+                    color: peekMode === g ? 'var(--accent)' : 'var(--text-primary)',
+                    padding: '7px 10px',
+                    borderRadius: '10px',
+                    textAlign: 'left',
+                    fontSize: '13px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <span>Groupe {g}</span>
+                  {peekMode === g && <Check size={14} />}
+                </button>
+              ))}
+
+              <div style={{ height: '1px', background: 'var(--border-subtle)', margin: '8px 0' }} />
+
+              <form onSubmit={handleLoadFriendUrl} style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <span style={{ fontSize: '11.5px', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                  Autre groupe (ex: TP A2)
+                </span>
+                <input
+                  className="ios-input"
+                  style={{ padding: '6px 9px', fontSize: '16px' }}
+                  placeholder="Nom (ex: A2)"
+                  value={friendLabel}
+                  onChange={(e) => setFriendLabel(e.target.value)}
+                />
+                <input
+                  className="ios-input"
+                  style={{ padding: '6px 9px', fontSize: '16px' }}
+                  type="url"
+                  placeholder="Lien ADE iCal du groupe..."
+                  value={friendUrl}
+                  onChange={(e) => setFriendUrl(e.target.value)}
+                />
+                <button type="submit" className="btn-accent" style={{ padding: '8px 10px', fontSize: '12.5px' }} disabled={loadingFriend}>
+                  {loadingFriend ? 'Chargement...' : `Voir ${friendLabel || 'A2'}`}
+                </button>
+              </form>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Monthly Calendar Popover (origin-aware from top left) */}
         <AnimatePresence>

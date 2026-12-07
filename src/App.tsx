@@ -314,6 +314,8 @@ export function App() {
                 {activeTab === 'schedule' && (
                   <ScheduleView
                     events={filteredEvents}
+                    allEvents={events}
+                    availableGroups={availableGroups}
                     onSelectCourse={setSelectedCourse}
                     onOpenSettings={() => switchTab('settings')}
                   />
