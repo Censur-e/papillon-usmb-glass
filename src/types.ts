@@ -16,6 +16,18 @@ export interface SubjectPalette {
   borderDark: string;
 }
 
+export interface SubjectOverride {
+  customTitle?: string;
+  customEmoji?: string;
+  paletteId?: string;
+}
+
+export interface UserProfile {
+  firstName: string;
+  avatarEmoji: string;
+  onboarded: boolean;
+}
+
 export interface CourseEvent {
   id: string;
   uid: string;

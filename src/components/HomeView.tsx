@@ -1,32 +1,36 @@
-import { ArrowUpRight, Calendar, CheckSquare, LayoutGrid, Palette, RefreshCw, Wifi, WifiOff } from 'lucide-react';
-import { formatFullDate, formatTime, startOfWeekMonday, toDateKey } from '../lib/dateUtils';
-import type { CourseEvent, HomeworkTask } from '../types';
+import { ArrowUpRight, Calendar, CheckSquare, ChevronDown, DoorOpen, LayoutGrid, Palette, RefreshCw, Utensils } from 'lucide-react';
+import { formatFullDate, formatTime, toDateKey } from '../lib/dateUtils';
+import type { CourseEvent, HomeworkTask, UserProfile } from '../types';
 import { CourseCard } from './CourseCard';
 
 interface HomeViewProps {
+  profile: UserProfile;
   events: CourseEvent[];
   tasks: HomeworkTask[];
   isSyncing: boolean;
-  lastSyncAt: number | null;
-  syncWarning: string | null;
   onSync: () => void;
   onSelectCourse: (course: CourseEvent) => void;
   onToggleTask: (id: string) => void;
   onNavigateTab: (tab: 'schedule' | 'tasks' | 'settings') => void;
   onOpenWidgetsPreview: () => void;
+  onOpenProfile: () => void;
+  onOpenCrousMenu: () => void;
+  onOpenFreeRooms: () => void;
 }
 
 export function HomeView({
+  profile,
   events,
   tasks,
   isSyncing,
-  lastSyncAt,
-  syncWarning,
   onSync,
   onSelectCourse,
   onToggleTask,
   onNavigateTab,
   onOpenWidgetsPreview,
+  onOpenProfile,
+  onOpenCrousMenu,
+  onOpenFreeRooms,
 }: HomeViewProps) {
   const now = new Date();
   const currentCourse = events.find((e) => e.start <= now && e.end > now) ?? null;
@@ -45,55 +49,65 @@ export function HomeView({
         : [];
   const isShowingTomorrow = todayCourses.length === 0 && displayCourses.length > 0;
 
-  const weekStart = startOfWeekMonday(now);
-  const weekEnd = new Date(weekStart);
-  weekEnd.setDate(weekEnd.getDate() + 7);
-  const weekCourseCount = events.filter((e) => e.start >= weekStart && e.start < weekEnd).length;
   const pendingTasks = tasks.filter((t) => !t.completed);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-      {/* Soft Top Atmospheric Header (matching Image 1) */}
+      {/* Soft Top Atmospheric Header (matching Papillon Image 1) */}
       <div className="home-top-wash" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <button
+            type="button"
+            onClick={onOpenProfile}
+            className="pressable"
+            style={{
+              border: 'none',
+              background: 'transparent',
+              padding: 0,
+              display: 'flex',
+              alignItems: 'center',
+              gap: '9px',
+              color: 'var(--text-primary)',
+            }}
+          >
             <div
               style={{
                 width: '36px',
                 height: '36px',
                 borderRadius: '999px',
-                background: 'var(--accent)',
-                color: '#fff',
+                background: 'var(--accent-soft)',
                 display: 'grid',
                 placeItems: 'center',
-                fontWeight: 800,
-                fontSize: '15px',
+                fontSize: '19px',
               }}
             >
-              P
+              {profile.avatarEmoji}
             </div>
             <div
               className="glass-pill-tile"
               style={{
-                padding: '7px 14px',
+                padding: '7px 13px',
                 borderRadius: '999px',
                 fontSize: '13.5px',
                 fontWeight: 700,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
               }}
             >
-              USMB Annecy
+              {profile.firstName || 'USMB Annecy'}
+              <ChevronDown size={14} style={{ opacity: 0.7 }} />
             </div>
-          </div>
+          </button>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
             <button
               type="button"
               className="circle-btn"
               aria-label="Aperçu des Widgets iOS"
-              title="Aperçu des Widgets iOS"
               onClick={onOpenWidgetsPreview}
             >
-              <LayoutGrid size={17} />
+              <LayoutGrid size={16} />
             </button>
             <button
               type="button"
@@ -101,7 +115,7 @@ export function HomeView({
               aria-label="Personnaliser"
               onClick={() => onNavigateTab('settings')}
             >
-              <Palette size={17} />
+              <Palette size={16} />
             </button>
             <button
               type="button"
@@ -110,12 +124,12 @@ export function HomeView({
               onClick={onSync}
               disabled={isSyncing}
             >
-              <RefreshCw size={17} className={isSyncing ? 'spin' : undefined} />
+              <RefreshCw size={16} className={isSyncing ? 'spin' : undefined} />
             </button>
           </div>
         </div>
 
-        {/* 2x2 Frosted Quick Info Pills (matching Image 1) */}
+        {/* 2x2 Frosted Quick Info Pills */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
           <button
             type="button"
@@ -148,6 +162,44 @@ export function HomeView({
 
           <button
             type="button"
+            onClick={onOpenCrousMenu}
+            className="glass-pill-tile pressable"
+            style={{
+              padding: '11px 13px',
+              textAlign: 'left',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '10px',
+            }}
+          >
+            <Utensils size={21} style={{ color: '#65a30d', flexShrink: 0 }} />
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: '13.5px', fontWeight: 700 }}>Menu</div>
+              <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>RU Annecy</div>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenFreeRooms}
+            className="glass-pill-tile pressable"
+            style={{
+              padding: '11px 13px',
+              textAlign: 'left',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '10px',
+            }}
+          >
+            <DoorOpen size={21} style={{ color: '#0284c7', flexShrink: 0 }} />
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: '13.5px', fontWeight: 700 }}>Salles libres</div>
+              <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>IUT Annecy</div>
+            </div>
+          </button>
+
+          <button
+            type="button"
             onClick={() => onNavigateTab('tasks')}
             className="glass-pill-tile pressable"
             style={{
@@ -166,58 +218,10 @@ export function HomeView({
               </div>
             </div>
           </button>
-
-          <button
-            type="button"
-            onClick={onSync}
-            className="glass-pill-tile pressable"
-            style={{
-              padding: '11px 13px',
-              textAlign: 'left',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-            }}
-          >
-            {syncWarning ? (
-              <WifiOff size={20} style={{ color: '#d97706', flexShrink: 0 }} />
-            ) : (
-              <Wifi size={20} style={{ color: 'var(--accent)', flexShrink: 0 }} />
-            )}
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: '13.5px', fontWeight: 700 }}>Synchro ADE</div>
-              <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-                {syncWarning
-                  ? 'Hors-ligne'
-                  : lastSyncAt
-                    ? `En direct · ${formatTime(new Date(lastSyncAt))}`
-                    : 'Synchro...'}
-              </div>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onNavigateTab('schedule')}
-            className="glass-pill-tile pressable"
-            style={{
-              padding: '11px 13px',
-              textAlign: 'left',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-            }}
-          >
-            <Calendar size={20} style={{ color: '#007aff', flexShrink: 0 }} />
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: '13.5px', fontWeight: 700 }}>Semaine</div>
-              <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>{weekCourseCount} cours</div>
-            </div>
-          </button>
         </div>
       </div>
 
-      {/* Main White Grouped Card: Demain / Aujourd'hui (matching Image 1) */}
+      {/* Main White Grouped Card: Demain / Aujourd'hui */}
       <div style={{ padding: '0 14px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
         <section className="ios-card" style={{ padding: '14px' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>

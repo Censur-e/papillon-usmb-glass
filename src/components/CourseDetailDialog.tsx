@@ -1,26 +1,45 @@
-import { useEffect, useRef } from 'react';
-import { ChevronLeft, Clock, LogIn, LogOut, MapPin, PlusCircle, User, Users } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ChevronLeft, Clock, LogIn, LogOut, MapPin, Palette, PlusCircle, RotateCcw, User, Users } from 'lucide-react';
 import { formatCountdown, formatDuration, formatFullDate, formatTime } from '../lib/dateUtils';
-import type { CourseEvent } from '../types';
+import { SUBJECT_PALETTES } from '../lib/icsParser';
+import type { CourseEvent, SubjectOverride } from '../types';
 
 interface CourseDetailDialogProps {
   course: CourseEvent | null;
+  currentOverride?: SubjectOverride;
   onClose: () => void;
   onAddTaskForCourse: (course: CourseEvent) => void;
+  onSaveSubjectOverride: (subjectCode: string, override: SubjectOverride | null) => void;
 }
 
-export function CourseDetailDialog({ course, onClose, onAddTaskForCourse }: CourseDetailDialogProps) {
+const EMOJI_CHOICES = ['💻', '🌐', '📐', '⚡', '🗣️', '🧩', '📝', '📘', '📡', '📊', '🔬', '🛠️'];
+
+export function CourseDetailDialog({
+  course,
+  currentOverride,
+  onClose,
+  onAddTaskForCourse,
+  onSaveSubjectOverride,
+}: CourseDetailDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const [editingSubject, setEditingSubject] = useState(false);
+  const [customTitle, setCustomTitle] = useState('');
+  const [customEmoji, setCustomEmoji] = useState('');
+  const [paletteId, setPaletteId] = useState('');
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
     if (course && !dialog.open) {
+      setEditingSubject(false);
+      setCustomTitle(currentOverride?.customTitle ?? course.subjectTitle);
+      setCustomEmoji(currentOverride?.customEmoji ?? course.emoji);
+      setPaletteId(currentOverride?.paletteId ?? course.palette.id);
       dialog.showModal();
     } else if (!course && dialog.open) {
       dialog.close();
     }
-  }, [course]);
+  }, [course, currentOverride]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -62,7 +81,7 @@ export function CourseDetailDialog({ course, onClose, onAddTaskForCourse }: Cour
     >
       {course && (
         <div style={{ display: 'flex', flexDirection: 'column', maxHeight: '86dvh', overflowY: 'auto' }}>
-          {/* Papillon Subject-Tinted Top Header (matching Image 5) */}
+          {/* Papillon Subject-Tinted Top Header */}
           <div
             style={{
               padding: '16px 18px 22px',
@@ -85,7 +104,15 @@ export function CourseDetailDialog({ course, onClose, onAddTaskForCourse }: Cour
                 <ChevronLeft size={18} />
               </button>
               <span style={{ fontSize: '14px', fontWeight: 700 }}>Mon cours</span>
-              <div style={{ width: '34px' }} />
+              <button
+                type="button"
+                onClick={() => setEditingSubject((v) => !v)}
+                aria-label="Personnaliser la matière"
+                className="circle-btn"
+                style={{ width: '34px', height: '34px' }}
+              >
+                <Palette size={16} />
+              </button>
             </div>
 
             <div
@@ -122,8 +149,90 @@ export function CourseDetailDialog({ course, onClose, onAddTaskForCourse }: Cour
             </div>
           </div>
 
-          {/* Inset Grouped Sections */}
-          <div style={{ padding: '0 16px 20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          <div style={{ padding: '0 16px 20px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            {/* Subject Customization Panel */}
+            {editingSubject && (
+              <div className="ios-card" style={{ padding: '14px', borderRadius: '18px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <span style={{ fontSize: '13.5px', fontWeight: 700 }}>Personnaliser {course.subjectCode}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onSaveSubjectOverride(course.subjectCode, null);
+                      setEditingSubject(false);
+                    }}
+                    style={{ border: 'none', background: 'transparent', color: 'var(--text-secondary)', fontSize: '12px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                  >
+                    <RotateCcw size={12} /> Réinitialiser
+                  </button>
+                </div>
+
+                <input
+                  className="ios-input"
+                  type="text"
+                  value={customTitle}
+                  onChange={(e) => setCustomTitle(e.target.value)}
+                  placeholder="Nom personnalisé de la matière"
+                />
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                  {EMOJI_CHOICES.map((em) => (
+                    <button
+                      key={em}
+                      type="button"
+                      onClick={() => setCustomEmoji(em)}
+                      style={{
+                        width: '32px',
+                        height: '32px',
+                        borderRadius: '10px',
+                        border: customEmoji === em ? '2px solid var(--accent)' : '1px solid var(--border-subtle)',
+                        background: 'var(--bg-canvas)',
+                        cursor: 'pointer',
+                        fontSize: '16px',
+                      }}
+                    >
+                      {em}
+                    </button>
+                  ))}
+                </div>
+
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '6px' }}>
+                  {SUBJECT_PALETTES.map((pal) => (
+                    <button
+                      key={pal.id}
+                      type="button"
+                      onClick={() => setPaletteId(pal.id)}
+                      aria-label={pal.id}
+                      style={{
+                        flex: 1,
+                        height: '28px',
+                        borderRadius: '999px',
+                        border: paletteId === pal.id ? `2.5px solid var(--text-primary)` : '1px solid transparent',
+                        background: pal.accent,
+                        cursor: 'pointer',
+                      }}
+                    />
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  className="btn-accent"
+                  onClick={() => {
+                    onSaveSubjectOverride(course.subjectCode, {
+                      customTitle: customTitle.trim(),
+                      customEmoji,
+                      paletteId,
+                    });
+                    setEditingSubject(false);
+                  }}
+                >
+                  Appliquer à tous les cours {course.subjectCode}
+                </button>
+              </div>
+            )}
+
+            {/* Horaires */}
             <div>
               <div style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--text-secondary)', margin: '0 0 6px 6px' }}>
                 Horaires du cours
@@ -158,6 +267,7 @@ export function CourseDetailDialog({ course, onClose, onAddTaskForCourse }: Cour
               </div>
             </div>
 
+            {/* Détails */}
             <div>
               <div style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--text-secondary)', margin: '0 0 6px 6px' }}>
                 Détails du cours

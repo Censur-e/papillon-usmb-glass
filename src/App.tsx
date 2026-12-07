@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Calendar, CheckSquare, Clock, Home, MapPin, Settings } from 'lucide-react';
 import { CourseDetailDialog } from './components/CourseDetailDialog';
+import { CrousMenuDialog } from './components/CrousMenuDialog';
+import { FreeRoomsDialog } from './components/FreeRoomsDialog';
 import { HomeView } from './components/HomeView';
+import { OnboardingModal } from './components/OnboardingModal';
 import { ScheduleView } from './components/ScheduleView';
 import { SettingsView } from './components/SettingsView';
 import { TasksView } from './components/TasksView';
@@ -10,10 +13,17 @@ import { fetchAndSyncAde, loadCachedEvents } from './lib/adeSync';
 import { formatCountdown } from './lib/dateUtils';
 import { DEFAULT_USMB_ADE_URL } from './lib/icsParser';
 import { applyOtaUpdate, checkOtaUpdate, notifyOtaReady, type OtaManifest } from './lib/otaUpdater';
-import type { AppSettings, CourseEvent, HomeworkTask, TabId } from './types';
+import {
+  applySubjectOverrides,
+  loadSubjectOverrides,
+  saveSubjectOverrides,
+  type SubjectOverridesMap,
+} from './lib/subjectOverrides';
+import type { AppSettings, CourseEvent, HomeworkTask, SubjectOverride, TabId, UserProfile } from './types';
 
 const SETTINGS_KEY = 'usmb-app-settings-v3';
 const TASKS_KEY = 'usmb-app-tasks-v1';
+const PROFILE_KEY = 'usmb-user-profile-v1';
 
 const DEFAULT_SETTINGS: AppSettings = {
   adeUrl: DEFAULT_USMB_ADE_URL,
@@ -44,15 +54,29 @@ function loadTasks(): HomeworkTask[] {
   }
 }
 
+function loadProfile(): UserProfile {
+  try {
+    const raw = localStorage.getItem(PROFILE_KEY);
+    if (!raw) return { firstName: 'Étudiant', avatarEmoji: '🎓', onboarded: false };
+    return JSON.parse(raw) as UserProfile;
+  } catch {
+    return { firstName: 'Étudiant', avatarEmoji: '🎓', onboarded: false };
+  }
+}
+
 export function App() {
   const [settings, setSettings] = useState<AppSettings>(loadSettings);
   const [activeTab, setActiveTab] = useState<TabId>('home');
   const [events, setEvents] = useState<CourseEvent[]>(() => loadCachedEvents().events);
   const [lastSyncAt, setLastSyncAt] = useState<number | null>(() => loadCachedEvents().syncedAt);
   const [isSyncing, setIsSyncing] = useState(false);
-  const [syncWarning, setSyncWarning] = useState<string | null>(null);
   const [selectedCourse, setSelectedCourse] = useState<CourseEvent | null>(null);
   const [showWidgetsPreview, setShowWidgetsPreview] = useState(false);
+  const [showCrousMenu, setShowCrousMenu] = useState(false);
+  const [showFreeRooms, setShowFreeRooms] = useState(false);
+  const [profile, setProfile] = useState<UserProfile>(loadProfile);
+  const [showOnboarding, setShowOnboarding] = useState(() => !loadProfile().onboarded);
+  const [subjectOverrides, setSubjectOverrides] = useState<SubjectOverridesMap>(loadSubjectOverrides);
   const [isTabMorphing, setIsTabMorphing] = useState(false);
 
   const switchTab = (tab: TabId) => {
@@ -108,7 +132,6 @@ export function App() {
       const result = await fetchAndSyncAde(targetUrl, events);
       setEvents(result.events);
       setLastSyncAt(result.syncedAt);
-      setSyncWarning(result.error ?? null);
       setIsSyncing(false);
     },
     [settings.adeUrl, events],
@@ -163,11 +186,25 @@ export function App() {
   }, [events]);
 
   const filteredEvents = useMemo(() => {
-    if (settings.selectedGroup === 'ALL') return events;
-    return events.filter(
+    const overridden = applySubjectOverrides(events, subjectOverrides);
+    if (settings.selectedGroup === 'ALL') return overridden;
+    return overridden.filter(
       (ev) => ev.groups.length === 0 || ev.groups.includes(settings.selectedGroup),
     );
-  }, [events, settings.selectedGroup]);
+  }, [events, settings.selectedGroup, subjectOverrides]);
+
+  const handleSaveSubjectOverride = (subjectCode: string, override: SubjectOverride | null) => {
+    setSubjectOverrides((prev) => {
+      const next = { ...prev };
+      if (!override) {
+        delete next[subjectCode];
+      } else {
+        next[subjectCode] = override;
+      }
+      saveSubjectOverrides(next);
+      return next;
+    });
+  };
 
   const now = new Date();
   const nextOrCurrent = useMemo(
@@ -207,16 +244,18 @@ export function App() {
           <main style={{ flex: 1 }}>
             {activeTab === 'home' && (
               <HomeView
+                profile={profile}
                 events={filteredEvents}
                 tasks={tasks}
                 isSyncing={isSyncing}
-                lastSyncAt={lastSyncAt}
-                syncWarning={syncWarning}
                 onSync={() => void runSync()}
                 onSelectCourse={setSelectedCourse}
                 onToggleTask={handleToggleTask}
-                onNavigateTab={(tab) => setActiveTab(tab)}
+                onNavigateTab={(tab) => switchTab(tab)}
                 onOpenWidgetsPreview={() => setShowWidgetsPreview(true)}
+                onOpenProfile={() => setShowOnboarding(true)}
+                onOpenCrousMenu={() => setShowCrousMenu(true)}
+                onOpenFreeRooms={() => setShowFreeRooms(true)}
               />
             )}
 
@@ -377,17 +416,44 @@ export function App() {
 
       <CourseDetailDialog
         course={selectedCourse}
+        currentOverride={selectedCourse ? subjectOverrides[selectedCourse.subjectCode] : undefined}
         onClose={() => setSelectedCourse(null)}
         onAddTaskForCourse={(c) => {
           setPrefillSubject({ code: c.subjectCode, title: c.subjectTitle, colorHex: c.colorHex });
-          setActiveTab('tasks');
+          switchTab('tasks');
         }}
+        onSaveSubjectOverride={handleSaveSubjectOverride}
       />
 
       <WidgetsPreviewDialog
         open={showWidgetsPreview}
         events={filteredEvents}
         onClose={() => setShowWidgetsPreview(false)}
+      />
+
+      <CrousMenuDialog open={showCrousMenu} onClose={() => setShowCrousMenu(false)} />
+
+      <FreeRoomsDialog
+        open={showFreeRooms}
+        events={events}
+        onClose={() => setShowFreeRooms(false)}
+      />
+
+      <OnboardingModal
+        open={showOnboarding}
+        profile={profile}
+        settings={settings}
+        availableGroups={availableGroups}
+        onSave={(newProfile, settingsPatch) => {
+          setProfile(newProfile);
+          try {
+            localStorage.setItem(PROFILE_KEY, JSON.stringify(newProfile));
+          } catch {
+            // ignore
+          }
+          updateSettings(settingsPatch);
+        }}
+        onClose={() => setShowOnboarding(false)}
       />
     </>
   );
