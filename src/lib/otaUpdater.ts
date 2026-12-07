@@ -37,6 +37,10 @@ export async function checkOtaUpdate(): Promise<OtaManifest | null> {
     if (Capacitor.isNativePlatform()) {
       const res = await CapacitorHttp.get({
         url: `${MANIFEST_URL}?t=${Date.now()}`,
+        headers: {
+          'Cache-Control': 'no-cache',
+          Pragma: 'no-cache',
+        },
         responseType: 'json',
       });
       if (res.status < 200 || res.status >= 300) return null;
