@@ -72,4 +72,5 @@ export interface AppSettings {
   colorScheme: ColorSchemePref;
   accent: AccentId;
   phoneFrame: boolean;
+  notificationsEnabled: boolean;
 }

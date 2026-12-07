@@ -18,8 +18,16 @@ enum AdeScheduleFetcher {
     static let defaultAdeURL = "https://ade-usmb-ro.grenet.fr/jsp/custom/modules/plannings/direct_cal.jsp?data=b5cfb898a9c27be94975c12c6eb30e9233bdfae22c1b52e2cd88eb944acf5364c69e3e5921f4a6ebe36e93ea9658a08f,1&resources=3749&projectId=1&calType=ical&lastDate=2042-08-14"
     private static let cacheKey = "usmb_ade_ics_cache_v1"
 
+    static var activeAdeURL: String {
+        if let shared = UserDefaults(suiteName: "group.fr.usmb.papillonglass")?.string(forKey: "ade_url"),
+           !shared.isEmpty {
+            return shared
+        }
+        return defaultAdeURL
+    }
+
     static func fetchCourses() async -> [WidgetCourse] {
-        if let url = URL(string: defaultAdeURL) {
+        if let url = URL(string: activeAdeURL) {
             do {
                 var request = URLRequest(url: url)
                 request.timeoutInterval = 10

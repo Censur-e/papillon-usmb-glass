@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Copy, Download, LayoutGrid, MonitorSmartphone, RefreshCw, RotateCcw, Smartphone, Users } from 'lucide-react';
+import { Bell, Copy, Download, LayoutGrid, MonitorSmartphone, RefreshCw, RotateCcw, Smartphone, Users } from 'lucide-react';
 import { DEFAULT_USMB_ADE_URL } from '../lib/icsParser';
 import { getInstalledOtaVersion, type OtaManifest } from '../lib/otaUpdater';
 import type { AccentId, AppSettings, ColorSchemePref } from '../types';
@@ -198,6 +198,18 @@ export function SettingsView({
             );
           })}
         </div>
+
+        <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '13.5px', fontWeight: 600 }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+            <Bell size={16} /> Rappels 10 min avant cours
+          </span>
+          <input
+            type="checkbox"
+            checked={settings.notificationsEnabled}
+            onChange={(e) => onUpdateSettings({ notificationsEnabled: e.target.checked })}
+            style={{ width: '18px', height: '18px' }}
+          />
+        </label>
 
         <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '13.5px', fontWeight: 600 }}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>

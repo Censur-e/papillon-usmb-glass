@@ -13,6 +13,7 @@ import { fetchAndSyncAde, loadCachedEvents } from './lib/adeSync';
 import { formatCountdown } from './lib/dateUtils';
 import { DEFAULT_USMB_ADE_URL } from './lib/icsParser';
 import { applyOtaUpdate, checkOtaUpdate, notifyOtaReady, type OtaManifest } from './lib/otaUpdater';
+import { requestNotificationPermission, scheduleCourseNotifications } from './lib/notifications';
 import {
   applySubjectOverrides,
   loadSubjectOverrides,
@@ -32,6 +33,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   colorScheme: 'light',
   accent: 'emerald',
   phoneFrame: true,
+  notificationsEnabled: false,
 };
 
 function loadSettings(): AppSettings {
@@ -133,6 +135,9 @@ export function App() {
       setEvents(result.events);
       setLastSyncAt(result.syncedAt);
       setIsSyncing(false);
+      if (settings.notificationsEnabled) {
+        void scheduleCourseNotifications(result.events, true);
+      }
     },
     [settings.adeUrl, events],
   );
@@ -216,6 +221,15 @@ export function App() {
   );
 
   const updateSettings = (patch: Partial<AppSettings>) => {
+    if (patch.notificationsEnabled) {
+      void requestNotificationPermission().then((granted) => {
+        if (granted) {
+          void scheduleCourseNotifications(filteredEvents, true);
+        }
+      });
+    } else if (patch.notificationsEnabled === false) {
+      void scheduleCourseNotifications(filteredEvents, false);
+    }
     setSettings((prev) => ({ ...prev, ...patch }));
   };
 

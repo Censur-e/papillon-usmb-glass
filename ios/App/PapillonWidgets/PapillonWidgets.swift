@@ -1,5 +1,18 @@
 import WidgetKit
 import SwiftUI
+import ActivityKit
+
+struct CourseActivityAttributes: ActivityAttributes {
+    public struct ContentState: Codable, Hashable {
+        var subjectTitle: String
+        var room: String
+        var teacher: String
+        var emoji: String
+        var startTime: Date
+        var endTime: Date
+    }
+    var courseCode: String
+}
 
 struct PapillonEntry: TimelineEntry {
     let date: Date
@@ -219,7 +232,6 @@ struct PapillonWidgetEntryView: View {
     }
 }
 
-@main
 struct PapillonScheduleWidget: Widget {
     let kind: String = "PapillonScheduleWidget"
 
@@ -230,5 +242,69 @@ struct PapillonScheduleWidget: Widget {
         .configurationDisplayName("Emploi du temps Papillon")
         .description("Prochain cours, salle et horaires en direct depuis ADE USMB.")
         .supportedFamilies([.accessoryRectangular, .accessoryInline, .systemSmall, .systemMedium])
+    }
+}
+
+struct PapillonLiveActivityWidget: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: CourseActivityAttributes.self) { context in
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text(context.state.emoji)
+                        .font(.title2)
+                    Spacer()
+                    VStack(alignment: .trailing, spacing: 1) {
+                        Text("Se termine dans")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(.orange)
+                        Text(timerInterval: context.state.startTime...context.state.endTime, countsDown: true)
+                            .font(.headline.weight(.bold))
+                            .monospacedDigit()
+                            .foregroundStyle(.yellow)
+                    }
+                }
+                Text(context.state.subjectTitle)
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(.white)
+                Text("\(context.state.room) · \(context.state.teacher)")
+                    .font(.caption)
+                    .foregroundStyle(.yellow.opacity(0.85))
+            }
+            .padding(14)
+            .activityBackgroundTint(Color(red: 0.08, green: 0.06, blue: 0.04))
+            .activitySystemActionForegroundColor(.yellow)
+        } dynamicIsland: { context in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    Text(context.state.emoji).font(.title2)
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    Text(timerInterval: context.state.startTime...context.state.endTime, countsDown: true)
+                        .font(.headline.weight(.bold))
+                        .monospacedDigit()
+                        .foregroundStyle(.yellow)
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(context.state.subjectTitle).font(.subheadline.weight(.bold))
+                        Text("\(context.state.room) · \(context.state.teacher)").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            } compactLeading: {
+                Text(context.state.emoji)
+            } compactTrailing: {
+                Text(context.state.room).font(.caption2.weight(.bold))
+            } minimal: {
+                Text(context.state.emoji)
+            }
+        }
+    }
+}
+
+@main
+struct PapillonWidgetBundle: WidgetBundle {
+    var body: some Widget {
+        PapillonScheduleWidget()
+        PapillonLiveActivityWidget()
     }
 }
