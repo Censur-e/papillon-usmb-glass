@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Bell, Copy, Download, LayoutGrid, MonitorSmartphone, RefreshCw, RotateCcw, Smartphone, Users } from 'lucide-react';
+import { Bell, Copy, Download, LayoutGrid, MonitorSmartphone, RefreshCw, RotateCcw, Users } from 'lucide-react';
 import { DEFAULT_USMB_ADE_URL } from '../lib/icsParser';
 import { getInstalledOtaVersion, type OtaManifest } from '../lib/otaUpdater';
 import type { AccentId, AppSettings, ColorSchemePref } from '../types';
@@ -234,10 +234,23 @@ export function SettingsView({
 
       {/* iOS Widgets & Updates (OTA + SideStore) */}
       <div className="ios-card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-        <div style={{ display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
-          <Smartphone size={19} style={{ color: 'var(--accent)', flexShrink: 0, marginTop: '2px' }} />
+        <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+          <div
+            style={{
+              width: '40px',
+              height: '40px',
+              borderRadius: '11px',
+              background: 'var(--accent)',
+              display: 'grid',
+              placeItems: 'center',
+              flexShrink: 0,
+              padding: '7px',
+            }}
+          >
+            <img src="/logo.png" alt="Logo Papillon USMB" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+          </div>
           <div style={{ fontSize: '13px', lineHeight: 1.45, color: 'var(--text-secondary)' }}>
-            <strong style={{ color: 'var(--text-primary)' }}>Widgets iOS & Mises à jour</strong>
+            <strong style={{ color: 'var(--text-primary)' }}>Papillon USMB · Widgets & Mises à jour</strong>
             <br />
             Version OTA installée : <strong>{getInstalledOtaVersion()}</strong>
           </div>

@@ -101,6 +101,7 @@ jobs:
                 "developerName": "Censur-e",
                 "subtitle": "Emploi du temps ADE USMB Annecy style Papillon",
                 "localizedDescription": "Emploi du temps en direct ADE USMB Annecy avec design Papillon, Liquid Glass iOS et widgets.",
+                "iconURL": "https://raw.githubusercontent.com/${REPO}/main/public/app-icon.png",
                 "tintColor": "#18a576",
                 "versions": [
                   {
