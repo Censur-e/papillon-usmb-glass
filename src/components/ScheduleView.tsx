@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Calendar, Check, ChevronLeft, ChevronRight, Coffee, List, MoreHorizontal, Settings2, Utensils } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   addDays,
   formatDuration,
@@ -29,6 +30,12 @@ export function ScheduleView({ events, onSelectCourse, onOpenSettings }: Schedul
   const [calendarMonth, setCalendarMonth] = useState<Date>(
     () => new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1),
   );
+  const dayDirRef = useRef(1);
+
+  const shiftDate = (days: number) => {
+    dayDirRef.current = days >= 0 ? 1 : -1;
+    setSelectedDate((d) => addDays(d, days));
+  };
 
   const weekStart = useMemo(() => startOfWeekMonday(selectedDate), [selectedDate]);
   const weekDays = useMemo(() => Array.from({ length: 6 }, (_, i) => addDays(weekStart, i)), [weekStart]);
@@ -83,7 +90,7 @@ export function ScheduleView({ events, onSelectCourse, onOpenSettings }: Schedul
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
           <button
             type="button"
-            onClick={() => setSelectedDate((d) => addDays(d, viewMode === 'week' ? -7 : -1))}
+            onClick={() => shiftDate(viewMode === 'week' ? -7 : -1)}
             aria-label="Jour précédent"
             style={{ border: 'none', background: 'transparent', color: 'var(--text-secondary)', cursor: 'pointer', padding: '4px' }}
           >
@@ -94,7 +101,7 @@ export function ScheduleView({ events, onSelectCourse, onOpenSettings }: Schedul
           </span>
           <button
             type="button"
-            onClick={() => setSelectedDate((d) => addDays(d, viewMode === 'week' ? 7 : 1))}
+            onClick={() => shiftDate(viewMode === 'week' ? 7 : 1)}
             aria-label="Jour suivant"
             style={{ border: 'none', background: 'transparent', color: 'var(--text-secondary)', cursor: 'pointer', padding: '4px' }}
           >
@@ -115,9 +122,17 @@ export function ScheduleView({ events, onSelectCourse, onOpenSettings }: Schedul
           <MoreHorizontal size={18} />
         </button>
 
-        {/* Monthly Calendar Popover (matching uploaded screenshot) */}
-        {showCalendarPopover && (
-          <div className="popover-panel" style={{ left: 0, width: '312px', padding: '18px 16px 14px' }}>
+        {/* Monthly Calendar Popover (origin-aware from top left) */}
+        <AnimatePresence>
+          {showCalendarPopover && (
+            <motion.div
+              className="popover-panel"
+              style={{ left: 0, width: '312px', padding: '18px 16px 14px', transformOrigin: 'top left' }}
+              initial={{ opacity: 0, scale: 0.92, y: -6 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.94, y: -4 }}
+              transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
+            >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
               <span style={{ fontSize: '16px', fontWeight: 700, textTransform: 'capitalize' }}>
                 {monthLabel}
@@ -209,12 +224,21 @@ export function ScheduleView({ events, onSelectCourse, onOpenSettings }: Schedul
             >
               Aujourd&apos;hui
             </button>
-          </div>
-        )}
+            </motion.div>
+          )}
+        </AnimatePresence>
 
-        {/* Affichage Menu Popover */}
-        {showMenuPopover && (
-          <div className="popover-panel" style={{ right: 0, width: '215px', padding: '8px' }}>
+        {/* Affichage Menu Popover (origin-aware from top right) */}
+        <AnimatePresence>
+          {showMenuPopover && (
+            <motion.div
+              className="popover-panel"
+              style={{ right: 0, width: '215px', padding: '8px', transformOrigin: 'top right' }}
+              initial={{ opacity: 0, scale: 0.92, y: -6 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.94, y: -4 }}
+              transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
+            >
             <div style={{ padding: '6px 12px', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)' }}>
               Affichage
             </div>
@@ -294,64 +318,87 @@ export function ScheduleView({ events, onSelectCourse, onOpenSettings }: Schedul
               <Settings2 size={16} />
               Gestion des iCal
             </button>
-          </div>
-        )}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
 
-      {/* List View directly under header (matching Images 3 & 4) */}
+      {/* List View with swipe + directional spring transition */}
       {viewMode === 'list' && (
-        selectedDayEvents.length > 0 ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            {selectedDayEvents.map((course, idx) => {
-              const prev = idx > 0 ? selectedDayEvents[idx - 1] : null;
-              const gapMs = prev ? course.start.getTime() - prev.end.getTime() : 0;
-              const isLunch =
-                prev &&
-                prev.end.getHours() >= 11 &&
-                prev.end.getHours() <= 13 &&
-                gapMs >= 45 * 60 * 1000;
-              const isCurrent = course.start <= now && course.end > now;
+        <AnimatePresence mode="popLayout" initial={false} custom={dayDirRef.current}>
+          <motion.div
+            key={selectedKey}
+            custom={dayDirRef.current}
+            initial={{ opacity: 0, x: dayDirRef.current * 28 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: dayDirRef.current * -28 }}
+            transition={{ type: 'spring', bounce: 0, duration: 0.25 }}
+            drag="x"
+            dragConstraints={{ left: 0, right: 0 }}
+            dragElastic={0.16}
+            onDragEnd={(_, info) => {
+              if (info.offset.x < -55 || info.velocity.x < -300) {
+                shiftDate(1);
+              } else if (info.offset.x > 55 || info.velocity.x > 300) {
+                shiftDate(-1);
+              }
+            }}
+            style={{ touchAction: 'pan-y' }}
+          >
+            {selectedDayEvents.length > 0 ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                {selectedDayEvents.map((course, idx) => {
+                  const prev = idx > 0 ? selectedDayEvents[idx - 1] : null;
+                  const gapMs = prev ? course.start.getTime() - prev.end.getTime() : 0;
+                  const isLunch =
+                    prev &&
+                    prev.end.getHours() >= 11 &&
+                    prev.end.getHours() <= 13 &&
+                    gapMs >= 45 * 60 * 1000;
+                  const isCurrent = course.start <= now && course.end > now;
 
-              return (
-                <div key={course.id} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  {gapMs >= 25 * 60 * 1000 && (
-                    <div className="course-row">
-                      <div />
-                      <div
-                        className="ios-card"
-                        style={{
-                          padding: '10px 14px',
-                          borderRadius: '999px',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          fontSize: '13.5px',
-                          fontWeight: 600,
-                        }}
-                      >
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-                          {isLunch ? <Utensils size={15} /> : <Coffee size={15} />}
-                          {isLunch ? 'Pause méridienne' : 'Pause'}
-                        </span>
-                        <span style={{ color: 'var(--text-secondary)', fontSize: '12.5px' }}>
-                          {formatDuration(gapMs)}
-                        </span>
-                      </div>
+                  return (
+                    <div key={course.id} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                      {gapMs >= 25 * 60 * 1000 && (
+                        <div className="course-row">
+                          <div />
+                          <div
+                            className="ios-card"
+                            style={{
+                              padding: '10px 14px',
+                              borderRadius: '999px',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              fontSize: '13.5px',
+                              fontWeight: 600,
+                            }}
+                          >
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                              {isLunch ? <Utensils size={15} /> : <Coffee size={15} />}
+                              {isLunch ? 'Pause méridienne' : 'Pause'}
+                            </span>
+                            <span style={{ color: 'var(--text-secondary)', fontSize: '12.5px' }}>
+                              {formatDuration(gapMs)}
+                            </span>
+                          </div>
+                        </div>
+                      )}
+                      <CourseCard course={course} isCurrent={isCurrent} onSelect={onSelectCourse} />
                     </div>
-                  )}
-                  <CourseCard course={course} isCurrent={isCurrent} onSelect={onSelectCourse} />
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="ios-card" style={{ padding: '28px 18px', textAlign: 'center', color: 'var(--text-secondary)' }}>
+                <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '4px' }}>
+                  Aucun cours ce jour
                 </div>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="ios-card" style={{ padding: '28px 18px', textAlign: 'center', color: 'var(--text-secondary)' }}>
-            <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '4px' }}>
-              Aucun cours ce jour
-            </div>
-            <div style={{ fontSize: '13px' }}>Utilise le calendrier en haut à gauche pour naviguer.</div>
-          </div>
-        )
+                <div style={{ fontSize: '13px' }}>Glisse à gauche/droite ou utilise le calendrier.</div>
+              </div>
+            )}
+          </motion.div>
+        </AnimatePresence>
       )}
 
       {/* Week View */}

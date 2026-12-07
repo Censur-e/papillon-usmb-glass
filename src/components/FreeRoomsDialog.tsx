@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { DoorOpen, MapPin, X } from 'lucide-react';
 import { formatTime } from '../lib/dateUtils';
 import type { CourseEvent } from '../types';
+import { IosBottomSheet } from './IosBottomSheet';
 
 interface FreeRoomsDialogProps {
   open: boolean;
@@ -10,40 +11,7 @@ interface FreeRoomsDialogProps {
 }
 
 export function FreeRoomsDialog({ open, events, onClose }: FreeRoomsDialogProps) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
   const [buildingFilter, setBuildingFilter] = useState<'ALL' | 'C' | 'F' | 'G'>('ALL');
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (open && !dialog.open) {
-      dialog.showModal();
-    } else if (!open && dialog.open) {
-      dialog.close();
-    }
-  }, [open]);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog || 'closedBy' in HTMLDialogElement.prototype) return;
-    const isOutside = (e: PointerEvent) => {
-      const r = dialog.getBoundingClientRect();
-      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-    };
-    let pressedOutside = false;
-    const onDown = (e: PointerEvent) => {
-      pressedOutside = isOutside(e);
-    };
-    const onUp = (e: PointerEvent) => {
-      if (pressedOutside && isOutside(e)) dialog.close();
-    };
-    dialog.addEventListener('pointerdown', onDown);
-    dialog.addEventListener('pointerup', onUp);
-    return () => {
-      dialog.removeEventListener('pointerdown', onDown);
-      dialog.removeEventListener('pointerup', onUp);
-    };
-  }, []);
 
   const roomStatuses = useMemo(() => {
     const now = new Date();
@@ -72,17 +40,8 @@ export function FreeRoomsDialog({ open, events, onClose }: FreeRoomsDialogProps)
   }, [events, buildingFilter]);
 
   return (
-    <dialog
-      ref={dialogRef}
-      className="papillon-dialog"
-      aria-labelledby="freerooms-title"
-      onClose={() => {
-        if (dialogRef.current) dialogRef.current.returnValue = '';
-        onClose();
-      }}
-      {...({ closedby: 'any' } as Record<string, string>)}
-    >
-      <div style={{ padding: '18px 16px 22px', display: 'flex', flexDirection: 'column', gap: '12px', maxHeight: '85dvh', overflowY: 'auto' }}>
+    <IosBottomSheet open={open} onClose={onClose} ariaLabelledBy="freerooms-title">
+      <div style={{ padding: '10px 16px 28px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <DoorOpen size={19} style={{ color: 'var(--accent)' }} />
@@ -92,10 +51,10 @@ export function FreeRoomsDialog({ open, events, onClose }: FreeRoomsDialogProps)
           </div>
           <button
             type="button"
-            onClick={() => dialogRef.current?.close()}
+            onClick={onClose}
             aria-label="Fermer"
             className="circle-btn"
-            style={{ width: '32px', height: '32px' }}
+            style={{ width: '34px', height: '34px' }}
           >
             <X size={16} />
           </button>
@@ -178,6 +137,6 @@ export function FreeRoomsDialog({ open, events, onClose }: FreeRoomsDialogProps)
           )}
         </div>
       </div>
-    </dialog>
+    </IosBottomSheet>
   );
 }

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Calendar, CheckSquare, Clock, Home, MapPin, Settings } from 'lucide-react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { CourseDetailDialog } from './components/CourseDetailDialog';
 import { FreeRoomsDialog } from './components/FreeRoomsDialog';
 import { HomeView } from './components/HomeView';
@@ -78,13 +79,16 @@ export function App() {
   const [profile, setProfile] = useState<UserProfile>(loadProfile);
   const [showOnboarding, setShowOnboarding] = useState(() => !loadProfile().onboarded);
   const [subjectOverrides, setSubjectOverrides] = useState<SubjectOverridesMap>(loadSubjectOverrides);
-  const [isTabMorphing, setIsTabMorphing] = useState(false);
+  const tabDirectionRef = useRef(1);
+
+  const TAB_ORDER: TabId[] = ['home', 'schedule', 'tasks', 'settings'];
 
   const switchTab = (tab: TabId) => {
     if (tab === activeTab) return;
-    setIsTabMorphing(true);
+    const prevIdx = TAB_ORDER.indexOf(activeTab);
+    const nextIdx = TAB_ORDER.indexOf(tab);
+    tabDirectionRef.current = nextIdx >= prevIdx ? 1 : -1;
     setActiveTab(tab);
-    window.setTimeout(() => setIsTabMorphing(false), 340);
   };
 
   const [otaUpdate, setOtaUpdate] = useState<OtaManifest | null>(null);
@@ -251,67 +255,85 @@ export function App() {
     setTasks((prev) => prev.filter((t) => t.id !== id));
   };
 
+  const tabVariants = {
+    enter: (dir: number) => ({ opacity: 0, x: dir * 24 }),
+    center: { opacity: 1, x: 0 },
+    exit: (dir: number) => ({ opacity: 0, x: dir * -24 }),
+  };
+
   return (
-    <>
+    <MotionConfig reducedMotion="user">
       <div className={`app-viewport ${settings.phoneFrame ? 'phone-frame' : ''}`}>
         <div className="app-shell">
-          <main style={{ flex: 1 }}>
-            {activeTab === 'home' && (
-              <HomeView
-                profile={profile}
-                events={filteredEvents}
-                tasks={tasks}
-                isSyncing={isSyncing}
-                syncError={syncError}
-                onSync={() => void runSync()}
-                onSelectCourse={setSelectedCourse}
-                onToggleTask={handleToggleTask}
-                onNavigateTab={(tab) => switchTab(tab)}
-                onOpenWidgetsPreview={() => setShowWidgetsPreview(true)}
-                onOpenProfile={() => setShowOnboarding(true)}
-                onOpenFreeRooms={() => setShowFreeRooms(true)}
-              />
-            )}
+          <main style={{ flex: 1, position: 'relative' }}>
+            <AnimatePresence mode="popLayout" initial={false} custom={tabDirectionRef.current}>
+              <motion.div
+                key={activeTab}
+                custom={tabDirectionRef.current}
+                variants={tabVariants}
+                initial="enter"
+                animate="center"
+                exit="exit"
+                transition={{ type: 'spring', bounce: 0, duration: 0.26 }}
+              >
+                {activeTab === 'home' && (
+                  <HomeView
+                    profile={profile}
+                    events={filteredEvents}
+                    tasks={tasks}
+                    isSyncing={isSyncing}
+                    syncError={syncError}
+                    onSync={() => void runSync()}
+                    onSelectCourse={setSelectedCourse}
+                    onToggleTask={handleToggleTask}
+                    onNavigateTab={(tab) => switchTab(tab)}
+                    onOpenWidgetsPreview={() => setShowWidgetsPreview(true)}
+                    onOpenProfile={() => setShowOnboarding(true)}
+                    onOpenFreeRooms={() => setShowFreeRooms(true)}
+                  />
+                )}
 
-            {activeTab === 'schedule' && (
-              <ScheduleView
-                events={filteredEvents}
-                onSelectCourse={setSelectedCourse}
-                onOpenSettings={() => setActiveTab('settings')}
-              />
-            )}
+                {activeTab === 'schedule' && (
+                  <ScheduleView
+                    events={filteredEvents}
+                    onSelectCourse={setSelectedCourse}
+                    onOpenSettings={() => switchTab('settings')}
+                  />
+                )}
 
-            {activeTab === 'tasks' && (
-              <TasksView
-                tasks={tasks}
-                events={filteredEvents}
-                prefillSubject={prefillSubject}
-                onClearPrefill={() => setPrefillSubject(null)}
-                onAddTask={handleAddTask}
-                onToggleTask={handleToggleTask}
-                onDeleteTask={handleDeleteTask}
-              />
-            )}
+                {activeTab === 'tasks' && (
+                  <TasksView
+                    tasks={tasks}
+                    events={filteredEvents}
+                    prefillSubject={prefillSubject}
+                    onClearPrefill={() => setPrefillSubject(null)}
+                    onAddTask={handleAddTask}
+                    onToggleTask={handleToggleTask}
+                    onDeleteTask={handleDeleteTask}
+                  />
+                )}
 
-            {activeTab === 'settings' && (
-              <SettingsView
-                settings={settings}
-                availableGroups={availableGroups}
-                eventsCount={filteredEvents.length}
-                isSyncing={isSyncing}
-                lastSyncAt={lastSyncAt}
-                syncError={syncError}
-                otaUpdate={otaUpdate}
-                isCheckingOta={isCheckingOta}
-                isApplyingOta={isApplyingOta}
-                otaStatusMsg={otaStatusMsg}
-                onUpdateSettings={updateSettings}
-                onForceSync={(url) => void runSync(url)}
-                onOpenWidgetsPreview={() => setShowWidgetsPreview(true)}
-                onCheckOta={() => void handleCheckOta()}
-                onApplyOta={() => void handleApplyOta()}
-              />
-            )}
+                {activeTab === 'settings' && (
+                  <SettingsView
+                    settings={settings}
+                    availableGroups={availableGroups}
+                    eventsCount={filteredEvents.length}
+                    isSyncing={isSyncing}
+                    lastSyncAt={lastSyncAt}
+                    syncError={syncError}
+                    otaUpdate={otaUpdate}
+                    isCheckingOta={isCheckingOta}
+                    isApplyingOta={isApplyingOta}
+                    otaStatusMsg={otaStatusMsg}
+                    onUpdateSettings={updateSettings}
+                    onForceSync={(url) => void runSync(url)}
+                    onOpenWidgetsPreview={() => setShowWidgetsPreview(true)}
+                    onCheckOta={() => void handleCheckOta()}
+                    onApplyOta={() => void handleApplyOta()}
+                  />
+                )}
+              </motion.div>
+            </AnimatePresence>
           </main>
 
           {/* Bottom Floating Dock: Next Course Mini-Pill + Liquid Glass Tab Bar (matching Images 1, 3, 4) */}
@@ -383,47 +405,35 @@ export function App() {
             )}
 
             <nav aria-label="Navigation principale">
-              <div
-                className={`floating-tabbar ${isTabMorphing ? 'morphing' : ''}`}
-                style={
-                  {
-                    '--active-idx': ['home', 'schedule', 'tasks', 'settings'].indexOf(activeTab),
-                  } as React.CSSProperties
-                }
-              >
-                <div className="tab-glass-indicator" aria-hidden="true" />
-                <button
-                  type="button"
-                  className={`tab-btn ${activeTab === 'home' ? 'active' : ''}`}
-                  onClick={() => switchTab('home')}
-                >
-                  <Home size={19} />
-                  Accueil
-                </button>
-                <button
-                  type="button"
-                  className={`tab-btn ${activeTab === 'schedule' ? 'active' : ''}`}
-                  onClick={() => switchTab('schedule')}
-                >
-                  <Calendar size={19} />
-                  Cours
-                </button>
-                <button
-                  type="button"
-                  className={`tab-btn ${activeTab === 'tasks' ? 'active' : ''}`}
-                  onClick={() => switchTab('tasks')}
-                >
-                  <CheckSquare size={19} />
-                  Tâches
-                </button>
-                <button
-                  type="button"
-                  className={`tab-btn ${activeTab === 'settings' ? 'active' : ''}`}
-                  onClick={() => switchTab('settings')}
-                >
-                  <Settings size={19} />
-                  Réglages
-                </button>
+              <div className="floating-tabbar">
+                {(
+                  [
+                    { id: 'home', label: 'Accueil', Icon: Home },
+                    { id: 'schedule', label: 'Cours', Icon: Calendar },
+                    { id: 'tasks', label: 'Tâches', Icon: CheckSquare },
+                    { id: 'settings', label: 'Réglages', Icon: Settings },
+                  ] as const
+                ).map(({ id, label, Icon }) => {
+                  const isActive = activeTab === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      className={`tab-btn ${isActive ? 'active' : ''}`}
+                      onClick={() => switchTab(id)}
+                    >
+                      {isActive && (
+                        <motion.div
+                          layoutId="liquid-tab-pill"
+                          className="tab-glass-pill"
+                          transition={{ type: 'spring', stiffness: 460, damping: 32, mass: 0.85 }}
+                        />
+                      )}
+                      <Icon size={19} style={{ position: 'relative', zIndex: 1 }} />
+                      <span style={{ position: 'relative', zIndex: 1 }}>{label}</span>
+                    </button>
+                  );
+                })}
               </div>
             </nav>
           </div>
@@ -469,7 +479,7 @@ export function App() {
         }}
         onClose={() => setShowOnboarding(false)}
       />
-    </>
+    </MotionConfig>
   );
 }
 

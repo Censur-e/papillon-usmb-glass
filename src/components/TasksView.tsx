@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Circle, Plus, Trash2, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { colorForSubject } from '../lib/icsParser';
 import type { CourseEvent, HomeworkTask } from '../types';
 
@@ -91,95 +92,110 @@ export function TasksView({
         </button>
       </div>
 
-      <div className="ios-card" style={{ padding: '4px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px', borderRadius: '999px' }}>
-        <button
-          type="button"
-          onClick={() => setFilter('pending')}
-          style={{
-            border: 'none',
-            borderRadius: '999px',
-            padding: '8px 12px',
-            fontSize: '13px',
-            fontWeight: 700,
-            cursor: 'pointer',
-            background: filter === 'pending' ? 'var(--accent)' : 'transparent',
-            color: filter === 'pending' ? '#fff' : 'var(--text-secondary)',
-          }}
-        >
-          À faire ({tasks.filter((t) => !t.completed).length})
-        </button>
-        <button
-          type="button"
-          onClick={() => setFilter('done')}
-          style={{
-            border: 'none',
-            borderRadius: '999px',
-            padding: '8px 12px',
-            fontSize: '13px',
-            fontWeight: 700,
-            cursor: 'pointer',
-            background: filter === 'done' ? 'var(--accent)' : 'transparent',
-            color: filter === 'done' ? '#fff' : 'var(--text-secondary)',
-          }}
-        >
-          Terminées ({tasks.filter((t) => t.completed).length})
-        </button>
+      <div className="ios-card" style={{ padding: '4px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px', borderRadius: '999px', position: 'relative' }}>
+        {(
+          [
+            { id: 'pending', label: `À faire (${tasks.filter((t) => !t.completed).length})` },
+            { id: 'done', label: `Terminées (${tasks.filter((t) => t.completed).length})` },
+          ] as const
+        ).map((tab) => {
+          const active = filter === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setFilter(tab.id)}
+              style={{
+                position: 'relative',
+                border: 'none',
+                borderRadius: '999px',
+                padding: '8px 12px',
+                fontSize: '13px',
+                fontWeight: 700,
+                cursor: 'pointer',
+                background: 'transparent',
+                color: active ? '#fff' : 'var(--text-secondary)',
+                transition: 'color 180ms ease',
+              }}
+            >
+              {active && (
+                <motion.div
+                  layoutId="task-filter-pill"
+                  transition={{ type: 'spring', stiffness: 450, damping: 34 }}
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    borderRadius: '999px',
+                    background: 'var(--accent)',
+                  }}
+                />
+              )}
+              <span style={{ position: 'relative', zIndex: 1 }}>{tab.label}</span>
+            </button>
+          );
+        })}
       </div>
 
       {filteredTasks.length > 0 ? (
         <div className="ios-card" style={{ overflow: 'hidden' }}>
-          {filteredTasks.map((task, idx) => (
-            <div
-              key={task.id}
-              style={{
-                padding: '13px 15px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '12px',
-                opacity: task.completed ? 0.6 : 1,
-                borderBottom: idx < filteredTasks.length - 1 ? '1px solid var(--border-subtle)' : undefined,
-              }}
-            >
-              <button
-                type="button"
-                onClick={() => onToggleTask(task.id)}
-                aria-label={task.completed ? 'Marquer comme à faire' : 'Marquer comme terminée'}
+          <AnimatePresence mode="popLayout" initial={false}>
+            {filteredTasks.map((task, idx) => (
+              <motion.div
+                key={task.id}
+                layout
+                initial={{ opacity: 0, scale: 0.96 }}
+                animate={{ opacity: task.completed ? 0.65 : 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.95 }}
+                transition={{ type: 'spring', bounce: 0, duration: 0.22 }}
                 style={{
-                  border: 'none',
-                  background: 'transparent',
-                  padding: 0,
-                  cursor: 'pointer',
-                  color: task.completed ? task.colorHex : 'var(--text-muted)',
-                  display: 'grid',
-                  placeItems: 'center',
+                  padding: '13px 15px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  borderBottom: idx < filteredTasks.length - 1 ? '1px solid var(--border-subtle)' : undefined,
                 }}
               >
-                {task.completed ? <CheckCircle2 size={22} /> : <Circle size={22} />}
-              </button>
+                <button
+                  type="button"
+                  onClick={() => onToggleTask(task.id)}
+                  aria-label={task.completed ? 'Marquer comme à faire' : 'Marquer comme terminée'}
+                  style={{
+                    border: 'none',
+                    background: 'transparent',
+                    padding: 0,
+                    cursor: 'pointer',
+                    color: task.completed ? task.colorHex : 'var(--text-muted)',
+                    display: 'grid',
+                    placeItems: 'center',
+                  }}
+                >
+                  {task.completed ? <CheckCircle2 size={22} /> : <Circle size={22} />}
+                </button>
 
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: '15px', fontWeight: 700, textDecoration: task.completed ? 'line-through' : 'none' }}>
-                  {task.title}
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: '15px', fontWeight: 700, textDecoration: task.completed ? 'line-through' : 'none' }}>
+                    {task.title}
+                  </div>
+                  <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)', marginTop: '2px', display: 'flex', gap: '8px', alignItems: 'center' }}>
+                    <span style={{ color: task.colorHex, fontWeight: 700 }}>{task.subjectCode}</span>
+                    <span>· Pour le {task.dueDate}</span>
+                    {task.priority === 'urgent' && (
+                      <span style={{ color: '#dc2626', fontWeight: 700 }}>· Urgent</span>
+                    )}
+                  </div>
                 </div>
-                <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)', marginTop: '2px', display: 'flex', gap: '8px', alignItems: 'center' }}>
-                  <span style={{ color: task.colorHex, fontWeight: 700 }}>{task.subjectCode}</span>
-                  <span>· Pour le {task.dueDate}</span>
-                  {task.priority === 'urgent' && (
-                    <span style={{ color: '#dc2626', fontWeight: 700 }}>· Urgent</span>
-                  )}
-                </div>
-              </div>
 
-              <button
-                type="button"
-                onClick={() => onDeleteTask(task.id)}
-                aria-label="Supprimer la tâche"
-                style={{ border: 'none', background: 'transparent', color: 'var(--text-muted)', cursor: 'pointer', padding: '6px' }}
-              >
-                <Trash2 size={16} />
-              </button>
-            </div>
-          ))}
+                <button
+                  type="button"
+                  onClick={() => onDeleteTask(task.id)}
+                  aria-label="Supprimer la tâche"
+                  style={{ border: 'none', background: 'transparent', color: 'var(--text-muted)', cursor: 'pointer', padding: '6px' }}
+                >
+                  <Trash2 size={16} />
+                </button>
+              </motion.div>
+            ))}
+          </AnimatePresence>
         </div>
       ) : (
         <div className="ios-card" style={{ padding: '28px 16px', textAlign: 'center', color: 'var(--text-secondary)' }}>

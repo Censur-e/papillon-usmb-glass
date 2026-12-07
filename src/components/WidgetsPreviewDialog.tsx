@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Clock, MapPin, X } from 'lucide-react';
 import { formatCountdown, formatDayNumber, formatTime, toDateKey } from '../lib/dateUtils';
 import type { CourseEvent } from '../types';
+import { IosBottomSheet } from './IosBottomSheet';
 
 interface WidgetsPreviewDialogProps {
   open: boolean;
@@ -10,7 +11,6 @@ interface WidgetsPreviewDialogProps {
 }
 
 export function WidgetsPreviewDialog({ open, events, onClose }: WidgetsPreviewDialogProps) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
@@ -18,39 +18,6 @@ export function WidgetsPreviewDialog({ open, events, onClose }: WidgetsPreviewDi
     const id = window.setInterval(() => setNow(new Date()), 1000);
     return () => window.clearInterval(id);
   }, [open]);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (open && !dialog.open) {
-      dialog.showModal();
-    } else if (!open && dialog.open) {
-      dialog.close();
-    }
-  }, [open]);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog || 'closedBy' in HTMLDialogElement.prototype) return;
-
-    const isOutside = (e: PointerEvent) => {
-      const r = dialog.getBoundingClientRect();
-      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-    };
-    let pressedOutside = false;
-    const onDown = (e: PointerEvent) => {
-      pressedOutside = isOutside(e);
-    };
-    const onUp = (e: PointerEvent) => {
-      if (pressedOutside && isOutside(e)) dialog.close();
-    };
-    dialog.addEventListener('pointerdown', onDown);
-    dialog.addEventListener('pointerup', onUp);
-    return () => {
-      dialog.removeEventListener('pointerdown', onDown);
-      dialog.removeEventListener('pointerup', onUp);
-    };
-  }, []);
 
   const currentCourse = events.find((e) => e.start <= now && e.end > now) ?? null;
   const nextCourse = events.find((e) => e.start > now) ?? null;
@@ -86,27 +53,18 @@ export function WidgetsPreviewDialog({ open, events, onClose }: WidgetsPreviewDi
   }).format(now);
 
   return (
-    <dialog
-      ref={dialogRef}
-      className="papillon-dialog"
-      aria-labelledby="widgets-preview-title"
-      onClose={() => {
-        if (dialogRef.current) dialogRef.current.returnValue = '';
-        onClose();
-      }}
-      {...({ closedby: 'any' } as Record<string, string>)}
-    >
-      <div style={{ padding: '18px 16px 22px', display: 'flex', flexDirection: 'column', gap: '18px', maxHeight: '86dvh', overflowY: 'auto' }}>
+    <IosBottomSheet open={open} onClose={onClose} ariaLabelledBy="widgets-preview-title">
+      <div style={{ padding: '10px 16px 28px', display: 'flex', flexDirection: 'column', gap: '18px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <h1 id="widgets-preview-title" style={{ margin: 0, fontSize: '18px', fontWeight: 800 }}>
             Widgets iOS (Aperçu)
           </h1>
           <button
             type="button"
-            onClick={() => dialogRef.current?.close()}
+            onClick={onClose}
             aria-label="Fermer"
             className="circle-btn"
-            style={{ width: '32px', height: '32px' }}
+            style={{ width: '34px', height: '34px' }}
           >
             <X size={16} />
           </button>
@@ -306,6 +264,6 @@ export function WidgetsPreviewDialog({ open, events, onClose }: WidgetsPreviewDi
           </div>
         </div>
       </div>
-    </dialog>
+    </IosBottomSheet>
   );
 }

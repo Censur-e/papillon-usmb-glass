@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ChevronLeft, Clock, LogIn, LogOut, MapPin, Palette, PlusCircle, RotateCcw, User, Users } from 'lucide-react';
 import { formatCountdown, formatDuration, formatFullDate, formatTime } from '../lib/dateUtils';
 import { SUBJECT_PALETTES } from '../lib/icsParser';
 import type { CourseEvent, SubjectOverride } from '../types';
+import { IosBottomSheet } from './IosBottomSheet';
 
 interface CourseDetailDialogProps {
   course: CourseEvent | null;
@@ -21,70 +22,30 @@ export function CourseDetailDialog({
   onAddTaskForCourse,
   onSaveSubjectOverride,
 }: CourseDetailDialogProps) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
   const [editingSubject, setEditingSubject] = useState(false);
   const [customTitle, setCustomTitle] = useState('');
   const [customEmoji, setCustomEmoji] = useState('');
   const [paletteId, setPaletteId] = useState('');
 
   useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (course && !dialog.open) {
+    if (course) {
       setEditingSubject(false);
       setCustomTitle(currentOverride?.customTitle ?? course.subjectTitle);
       setCustomEmoji(currentOverride?.customEmoji ?? course.emoji);
       setPaletteId(currentOverride?.paletteId ?? course.palette.id);
-      dialog.showModal();
-    } else if (!course && dialog.open) {
-      dialog.close();
     }
   }, [course, currentOverride]);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog || 'closedBy' in HTMLDialogElement.prototype) return;
-
-    const isOutside = (e: PointerEvent) => {
-      const r = dialog.getBoundingClientRect();
-      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-    };
-
-    let pressedOutside = false;
-    const onDown = (e: PointerEvent) => {
-      pressedOutside = isOutside(e);
-    };
-    const onUp = (e: PointerEvent) => {
-      if (pressedOutside && isOutside(e)) dialog.close();
-    };
-
-    dialog.addEventListener('pointerdown', onDown);
-    dialog.addEventListener('pointerup', onUp);
-    return () => {
-      dialog.removeEventListener('pointerdown', onDown);
-      dialog.removeEventListener('pointerup', onUp);
-    };
-  }, []);
 
   const now = new Date();
 
   return (
-    <dialog
-      ref={dialogRef}
-      className="papillon-dialog"
-      aria-labelledby="course-dialog-title"
-      onClose={() => {
-        if (dialogRef.current) dialogRef.current.returnValue = '';
-        onClose();
-      }}
-      {...({ closedby: 'any' } as Record<string, string>)}
-    >
+    <IosBottomSheet open={Boolean(course)} onClose={onClose} ariaLabelledBy="course-dialog-title">
       {course && (
-        <div style={{ display: 'flex', flexDirection: 'column', maxHeight: '86dvh', overflowY: 'auto' }}>
+        <div style={{ display: 'flex', flexDirection: 'column' }}>
           {/* Papillon Subject-Tinted Top Header */}
           <div
             style={{
-              padding: '16px 18px 22px',
+              padding: '8px 18px 22px',
               background: `linear-gradient(180deg, light-dark(${course.palette.bgLight}, ${course.palette.bgDark}) 0%, transparent 100%)`,
               display: 'flex',
               flexDirection: 'column',
@@ -96,10 +57,10 @@ export function CourseDetailDialog({
             <div style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <button
                 type="button"
-                onClick={() => dialogRef.current?.close()}
+                onClick={onClose}
                 aria-label="Retour"
                 className="circle-btn"
-                style={{ width: '34px', height: '34px' }}
+                style={{ width: '36px', height: '36px' }}
               >
                 <ChevronLeft size={18} />
               </button>
@@ -109,7 +70,7 @@ export function CourseDetailDialog({
                 onClick={() => setEditingSubject((v) => !v)}
                 aria-label="Personnaliser la matière"
                 className="circle-btn"
-                style={{ width: '34px', height: '34px' }}
+                style={{ width: '36px', height: '36px' }}
               >
                 <Palette size={16} />
               </button>
@@ -117,15 +78,15 @@ export function CourseDetailDialog({
 
             <div
               style={{
-                width: '48px',
-                height: '48px',
+                width: '50px',
+                height: '50px',
                 borderRadius: '999px',
                 background: `light-dark(${course.palette.bgLight}, ${course.palette.bgDark})`,
                 border: `1px solid light-dark(${course.palette.borderLight}, ${course.palette.borderDark})`,
                 display: 'grid',
                 placeItems: 'center',
-                fontSize: '24px',
-                marginTop: '6px',
+                fontSize: '25px',
+                marginTop: '4px',
               }}
             >
               {course.emoji}
@@ -149,8 +110,7 @@ export function CourseDetailDialog({
             </div>
           </div>
 
-          <div style={{ padding: '0 16px 20px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            {/* Subject Customization Panel */}
+          <div style={{ padding: '0 16px 28px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
             {editingSubject && (
               <div className="ios-card" style={{ padding: '14px', borderRadius: '18px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -182,8 +142,8 @@ export function CourseDetailDialog({
                       type="button"
                       onClick={() => setCustomEmoji(em)}
                       style={{
-                        width: '32px',
-                        height: '32px',
+                        width: '34px',
+                        height: '34px',
                         borderRadius: '10px',
                         border: customEmoji === em ? '2px solid var(--accent)' : '1px solid var(--border-subtle)',
                         background: 'var(--bg-canvas)',
@@ -232,7 +192,6 @@ export function CourseDetailDialog({
               </div>
             )}
 
-            {/* Horaires */}
             <div>
               <div style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--text-secondary)', margin: '0 0 6px 6px' }}>
                 Horaires du cours
@@ -267,7 +226,6 @@ export function CourseDetailDialog({
               </div>
             </div>
 
-            {/* Détails */}
             <div>
               <div style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--text-secondary)', margin: '0 0 6px 6px' }}>
                 Détails du cours
@@ -324,7 +282,7 @@ export function CourseDetailDialog({
               className="btn-accent"
               onClick={() => {
                 onAddTaskForCourse(course);
-                dialogRef.current?.close();
+                onClose();
               }}
             >
               <PlusCircle size={17} />
@@ -333,6 +291,6 @@ export function CourseDetailDialog({
           </div>
         </div>
       )}
-    </dialog>
+    </IosBottomSheet>
   );
 }
