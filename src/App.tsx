@@ -146,6 +146,18 @@ export function App() {
     [settings.adeUrl, events],
   );
 
+  // Initial sync & OTA check on mount + dismiss HTML splash screen smoothly
+  useEffect(() => {
+    const splash = document.getElementById('app-splash');
+    if (splash) {
+      const timer = window.setTimeout(() => {
+        splash.classList.add('hide');
+        window.setTimeout(() => splash.remove(), 280);
+      }, 280);
+      return () => window.clearTimeout(timer);
+    }
+  }, []);
+
   useEffect(() => {
     void runSync();
     void notifyOtaReady();
