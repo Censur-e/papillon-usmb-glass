@@ -78,13 +78,14 @@ export function SettingsView({
           </div>
         )}
 
-        <input
+        <textarea
           className="ios-input"
-          type="url"
+          rows={3}
           value={urlDraft}
           onChange={(e) => setUrlDraft(e.target.value)}
-          placeholder="https://ade-usmb-ro.grenet.fr/..."
-          aria-label="URL du flux ADE"
+          placeholder="Un ou plusieurs liens ADE (1 par ligne) : https://ade-usmb-ro.grenet.fr/..."
+          aria-label="URL(s) du flux ADE"
+          style={{ resize: 'vertical', lineHeight: 1.35 }}
         />
 
         <div style={{ display: 'flex', gap: '8px' }}>

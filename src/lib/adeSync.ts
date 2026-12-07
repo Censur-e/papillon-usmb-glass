@@ -82,15 +82,38 @@ async function fetchRawFeedText(adeUrl: string): Promise<string> {
   return await res.text();
 }
 
-export async function fetchAndSyncAde(adeUrl: string, previousEvents: CourseEvent[]): Promise<SyncResult> {
+export async function fetchAndSyncAde(adeUrlInput: string, previousEvents: CourseEvent[]): Promise<SyncResult> {
   try {
-    const text = await fetchRawFeedText(adeUrl);
-    const parsed = parseAdeFeed(text);
-    if (parsed.length === 0) {
+    const urls = adeUrlInput
+      .split(/[\n]+/)
+      .map((u) => u.trim())
+      .filter((u) => u.startsWith('http'));
+
+    if (urls.length === 0) {
+      throw new Error('Aucune URL ADE valide');
+    }
+
+    const allParsed: CourseEvent[] = [];
+    const seenIds = new Set<string>();
+
+    for (const url of urls) {
+      const text = await fetchRawFeedText(url);
+      const parsed = parseAdeFeed(text);
+      for (const ev of parsed) {
+        if (!seenIds.has(ev.id)) {
+          seenIds.add(ev.id);
+          allParsed.push(ev);
+        }
+      }
+    }
+
+    allParsed.sort((a, b) => a.start.getTime() - b.start.getTime());
+
+    if (allParsed.length === 0) {
       throw new Error('Aucun cours trouvé dans le flux ADE');
     }
 
-    const { events, changedCount } = detectChanges(previousEvents, parsed);
+    const { events, changedCount } = detectChanges(previousEvents, allParsed);
     const syncedAt = Date.now();
 
     try {

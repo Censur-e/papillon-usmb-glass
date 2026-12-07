@@ -76,6 +76,28 @@ export function paletteForSubject(code: string): SubjectPalette {
   return SUBJECT_PALETTES[hash % SUBJECT_PALETTES.length];
 }
 
+export function matchesUsmbGroup(eventGroups: string[], selectedGroup: string): boolean {
+  if (selectedGroup === 'ALL' || eventGroups.length === 0) return true;
+  if (eventGroups.includes(selectedGroup)) return true;
+
+  // Hierarchy support for USMB groups like B1_RT1 -> B_RT1 -> RT1
+  const m = selectedGroup.match(/^([A-Z]+)\d+_([A-Z0-9]+)$/i);
+  if (m) {
+    const tdGroup = `${m[1]}_${m[2]}`.toUpperCase();
+    const promoGroup = m[2].toUpperCase();
+    return eventGroups.some((g) => {
+      const gu = g.toUpperCase();
+      return gu === tdGroup || gu === promoGroup;
+    });
+  }
+  const mTd = selectedGroup.match(/^[A-Z]+_([A-Z0-9]+)$/i);
+  if (mTd) {
+    const promoGroup = mTd[1].toUpperCase();
+    return eventGroups.some((g) => g.toUpperCase() === promoGroup);
+  }
+  return false;
+}
+
 export function colorForSubject(code: string): string {
   return paletteForSubject(code).accent;
 }

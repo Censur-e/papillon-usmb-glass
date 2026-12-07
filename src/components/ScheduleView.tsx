@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { Calendar, Check, ChevronLeft, ChevronRight, Coffee, List, MoreHorizontal, Settings2, Users, Utensils } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { fetchAndSyncAde } from '../lib/adeSync';
+import { matchesUsmbGroup } from '../lib/icsParser';
 import {
   addDays,
   formatDuration,
@@ -55,7 +56,7 @@ export function ScheduleView({ events, allEvents, availableGroups, onSelectCours
   const activeEvents = useMemo(() => {
     if (peekMode === 'me') return events;
     if (peekMode === 'friend') return friendEvents;
-    return allEvents.filter((ev) => ev.groups.length === 0 || ev.groups.includes(peekMode));
+    return allEvents.filter((ev) => matchesUsmbGroup(ev.groups, peekMode));
   }, [peekMode, events, friendEvents, allEvents]);
 
   const handleLoadFriendUrl = async (e: React.FormEvent) => {

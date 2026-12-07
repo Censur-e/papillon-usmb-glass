@@ -13,7 +13,7 @@ import { TasksView } from './components/TasksView';
 import { WidgetsPreviewDialog } from './components/WidgetsPreviewDialog';
 import { fetchAndSyncAde, loadCachedEvents } from './lib/adeSync';
 import { formatCountdown } from './lib/dateUtils';
-import { DEFAULT_USMB_ADE_URL } from './lib/icsParser';
+import { DEFAULT_USMB_ADE_URL, matchesUsmbGroup } from './lib/icsParser';
 import { applyOtaUpdate, checkOtaUpdate, notifyOtaReady, type OtaManifest } from './lib/otaUpdater';
 import { requestNotificationPermission, scheduleCourseNotifications } from './lib/notifications';
 import {
@@ -212,10 +212,7 @@ export function App() {
 
   const filteredEvents = useMemo(() => {
     const overridden = applySubjectOverrides(events, subjectOverrides);
-    if (settings.selectedGroup === 'ALL') return overridden;
-    return overridden.filter(
-      (ev) => ev.groups.length === 0 || ev.groups.includes(settings.selectedGroup),
-    );
+    return overridden.filter((ev) => matchesUsmbGroup(ev.groups, settings.selectedGroup));
   }, [events, settings.selectedGroup, subjectOverrides]);
 
   const handleSaveSubjectOverride = (subjectCode: string, override: SubjectOverride | null) => {
