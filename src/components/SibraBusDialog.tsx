@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeftRight, Bus, ExternalLink, RefreshCw, X } from 'lucide-react';
-import { currentParisMinutes, findSibraPassages, formatMinutes, loadSibraDataset, type SibraRoute, type SibraStop } from '../lib/sibraGtfs';
+import {
+  currentParisMinutes,
+  findSibraPassages,
+  formatMinutes,
+  getStopsForRoute,
+  loadSibraDataset,
+  type SibraGtfsDataset,
+} from '../lib/sibraGtfs';
 import { IosBottomSheet } from './IosBottomSheet';
 
 interface SibraBusDialogProps {
@@ -12,14 +19,12 @@ const STOP_A_KEY = 'usmb-sibra-stop-a-v1';
 const STOP_B_KEY = 'usmb-sibra-stop-b-v1';
 
 export function SibraBusDialog({ open, onClose }: SibraBusDialogProps) {
-  const [stops, setStops] = useState<SibraStop[]>([]);
-  const [routes, setRoutes] = useState<SibraRoute[]>([]);
-  const [dataset, setDataset] = useState<Awaited<ReturnType<typeof loadSibraDataset>> | null>(null);
+  const [dataset, setDataset] = useState<SibraGtfsDataset | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [stopAIdx, setStopAIdx] = useState<number>(0);
-  const [stopBIdx, setStopBIdx] = useState<number>(-1); // -1 = tous les arrêts
+  const [stopBIdx, setStopBIdx] = useState<number>(-1);
   const [directionMode, setDirectionMode] = useState<'aller' | 'retour'>('aller');
   const [routeFilterIdx, setRouteFilterIdx] = useState<number | null>(null);
   const [searchA, setSearchA] = useState('');
@@ -31,8 +36,6 @@ export function SibraBusDialog({ open, onClose }: SibraBusDialogProps) {
     void loadSibraDataset()
       .then((d) => {
         setDataset(d);
-        setStops(d.stops);
-        setRoutes(d.routes);
 
         const savedA = localStorage.getItem(STOP_A_KEY);
         const savedB = localStorage.getItem(STOP_B_KEY);
@@ -59,6 +62,30 @@ export function SibraBusDialog({ open, onClose }: SibraBusDialogProps) {
       });
   }, [open, dataset]);
 
+  const stops = dataset?.stops ?? [];
+  const routes = dataset?.routes ?? [];
+
+  // Restrict available stops to those served by the selected line (when a line is selected)
+  const routeStopIndices = useMemo(() => {
+    if (!dataset) return [];
+    if (routeFilterIdx === null) return stops.map((_, i) => i);
+    return getStopsForRoute(dataset, routeFilterIdx);
+  }, [dataset, routeFilterIdx, stops]);
+
+  const handleSelectRoute = (newRouteIdx: number | null) => {
+    setRouteFilterIdx(newRouteIdx);
+    if (!dataset || newRouteIdx === null) return;
+    const allowed = getStopsForRoute(dataset, newRouteIdx);
+    if (allowed.length === 0) return;
+    if (!allowed.includes(stopAIdx)) {
+      const iutIdx = allowed.find((i) => dataset.stops[i].name.toUpperCase() === 'IUT');
+      setStopAIdx(iutIdx ?? allowed[0]);
+    }
+    if (stopBIdx >= 0 && !allowed.includes(stopBIdx)) {
+      setStopBIdx(-1);
+    }
+  };
+
   const now = new Date();
   const nowMin = currentParisMinutes(now);
 
@@ -71,26 +98,42 @@ export function SibraBusDialog({ open, onClose }: SibraBusDialogProps) {
       : stopBIdx >= 0
         ? stopAIdx
         : null;
+  const dirFilter = stopBIdx >= 0 ? null : directionMode === 'aller' ? 0 : 1;
 
   const passages = useMemo(() => {
     if (!dataset || activeFromIdx < 0) return [];
-    return findSibraPassages(dataset, activeFromIdx, activeToIdx, routeFilterIdx, now);
-  }, [dataset, activeFromIdx, activeToIdx, routeFilterIdx, now]);
+    return findSibraPassages(dataset, activeFromIdx, activeToIdx, routeFilterIdx, dirFilter, now);
+  }, [dataset, activeFromIdx, activeToIdx, routeFilterIdx, dirFilter, now]);
 
-  const filteredStopsA = useMemo(() => {
+  const filteredStopIndicesA = useMemo(() => {
     const q = searchA.trim().toLowerCase();
-    if (!q) return stops.slice(0, 60);
-    return stops.filter((s) => s.name.toLowerCase().includes(q)).slice(0, 60);
-  }, [stops, searchA]);
+    if (!q) return routeStopIndices;
+    return routeStopIndices.filter((i) => stops[i].name.toLowerCase().includes(q));
+  }, [routeStopIndices, stops, searchA]);
 
-  const filteredStopsB = useMemo(() => {
+  const filteredStopIndicesB = useMemo(() => {
     const q = searchB.trim().toLowerCase();
-    if (!q) return stops.slice(0, 60);
-    return stops.filter((s) => s.name.toLowerCase().includes(q)).slice(0, 60);
-  }, [stops, searchB]);
+    if (!q) return routeStopIndices;
+    return routeStopIndices.filter((i) => stops[i].name.toLowerCase().includes(q));
+  }, [routeStopIndices, stops, searchB]);
 
   const stopAName = stops[stopAIdx]?.name ?? 'Arrêt A';
   const stopBName = stopBIdx >= 0 ? stops[stopBIdx]?.name ?? 'Arrêt B' : 'Toutes directions';
+  const selectedRoute = routeFilterIdx !== null ? routes[routeFilterIdx] : null;
+
+  const allerLabel =
+    stopBIdx >= 0
+      ? `Aller : ${stopAName} → ${stopBName}`
+      : selectedRoute?.dirs['0']
+        ? `Aller : dir. ${selectedRoute.dirs['0']}`
+        : `Aller (depuis ${stopAName})`;
+
+  const retourLabel =
+    stopBIdx >= 0
+      ? `Retour : ${stopBName} → ${stopAName}`
+      : selectedRoute?.dirs['1']
+        ? `Retour : dir. ${selectedRoute.dirs['1']}`
+        : `Retour (vers ${stopAName})`;
 
   return (
     <IosBottomSheet open={open} onClose={onClose} ariaLabelledBy="sibra-title">
@@ -127,15 +170,35 @@ export function SibraBusDialog({ open, onClose }: SibraBusDialogProps) {
 
         {!loading && dataset && (
           <>
-            {/* Stop A & Stop B Customizer */}
             <div className="ios-card" style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              {/* Line Filter FIRST so selecting a line filters stops A & B */}
+              <select
+                className="ios-select"
+                style={{ padding: '8px 10px', fontSize: '16px', fontWeight: 600 }}
+                value={routeFilterIdx ?? -1}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  handleSelectRoute(v >= 0 ? v : null);
+                }}
+              >
+                <option value={-1}>Toutes les lignes ({routes.length})</option>
+                {routes.map((r, i) => (
+                  <option key={r.id} value={i}>
+                    {r.long}
+                  </option>
+                ))}
+              </select>
+
+              {/* Stop A & Stop B Customizer */}
               <div style={{ display: 'grid', gridTemplateColumns: '1fr auto 1fr', gap: '8px', alignItems: 'center' }}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
-                  <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-secondary)' }}>ARRÊT A (DÉPART)</span>
+                  <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                    ARRÊT A ({filteredStopIndicesA.length})
+                  </span>
                   <input
                     className="ios-input"
                     style={{ padding: '7px 10px', fontSize: '16px' }}
-                    placeholder="Filtrer arrêt A..."
+                    placeholder="Chercher A..."
                     value={searchA}
                     onChange={(e) => setSearchA(e.target.value)}
                   />
@@ -149,17 +212,14 @@ export function SibraBusDialog({ open, onClose }: SibraBusDialogProps) {
                       if (stops[idx]) localStorage.setItem(STOP_A_KEY, stops[idx].id);
                     }}
                   >
-                    {stops[stopAIdx] && !filteredStopsA.some((s) => s.id === stops[stopAIdx].id) && (
+                    {stops[stopAIdx] && !filteredStopIndicesA.includes(stopAIdx) && (
                       <option value={stopAIdx}>{stops[stopAIdx].name}</option>
                     )}
-                    {filteredStopsA.map((s) => {
-                      const realIdx = stops.findIndex((x) => x.id === s.id);
-                      return (
-                        <option key={s.id} value={realIdx}>
-                          {s.name}
-                        </option>
-                      );
-                    })}
+                    {filteredStopIndicesA.map((idx) => (
+                      <option key={stops[idx].id} value={idx}>
+                        {stops[idx].name}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
@@ -174,11 +234,13 @@ export function SibraBusDialog({ open, onClose }: SibraBusDialogProps) {
                 </button>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
-                  <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-secondary)' }}>ARRÊT B (ARRIVÉE)</span>
+                  <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                    ARRÊT B ({filteredStopIndicesB.length})
+                  </span>
                   <input
                     className="ios-input"
                     style={{ padding: '7px 10px', fontSize: '16px' }}
-                    placeholder="Filtrer arrêt B..."
+                    placeholder="Chercher B..."
                     value={searchB}
                     onChange={(e) => setSearchB(e.target.value)}
                   />
@@ -193,17 +255,14 @@ export function SibraBusDialog({ open, onClose }: SibraBusDialogProps) {
                     }}
                   >
                     <option value={-1}>Toutes directions</option>
-                    {stopBIdx >= 0 && stops[stopBIdx] && !filteredStopsB.some((s) => s.id === stops[stopBIdx].id) && (
+                    {stopBIdx >= 0 && stops[stopBIdx] && !filteredStopIndicesB.includes(stopBIdx) && (
                       <option value={stopBIdx}>{stops[stopBIdx].name}</option>
                     )}
-                    {filteredStopsB.map((s) => {
-                      const realIdx = stops.findIndex((x) => x.id === s.id);
-                      return (
-                        <option key={s.id} value={realIdx}>
-                          {s.name}
-                        </option>
-                      );
-                    })}
+                    {filteredStopIndicesB.map((idx) => (
+                      <option key={stops[idx].id} value={idx}>
+                        {stops[idx].name}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>
@@ -217,7 +276,7 @@ export function SibraBusDialog({ open, onClose }: SibraBusDialogProps) {
                     border: 'none',
                     borderRadius: '999px',
                     padding: '8px 10px',
-                    fontSize: '12.5px',
+                    fontSize: '12px',
                     fontWeight: 700,
                     cursor: 'pointer',
                     background: directionMode === 'aller' ? 'var(--accent)' : 'var(--bg-canvas)',
@@ -227,20 +286,18 @@ export function SibraBusDialog({ open, onClose }: SibraBusDialogProps) {
                     whiteSpace: 'nowrap',
                   }}
                 >
-                  Aller : {stopAName} → {stopBIdx >= 0 ? stopBName : '…'}
+                  {allerLabel}
                 </button>
                 <button
                   type="button"
-                  disabled={stopBIdx < 0}
                   onClick={() => setDirectionMode('retour')}
                   style={{
                     border: 'none',
                     borderRadius: '999px',
                     padding: '8px 10px',
-                    fontSize: '12.5px',
+                    fontSize: '12px',
                     fontWeight: 700,
-                    cursor: stopBIdx >= 0 ? 'pointer' : 'not-allowed',
-                    opacity: stopBIdx >= 0 ? 1 : 0.45,
+                    cursor: 'pointer',
                     background: directionMode === 'retour' ? 'var(--accent)' : 'var(--bg-canvas)',
                     color: directionMode === 'retour' ? '#fff' : 'var(--text-primary)',
                     overflow: 'hidden',
@@ -248,33 +305,15 @@ export function SibraBusDialog({ open, onClose }: SibraBusDialogProps) {
                     whiteSpace: 'nowrap',
                   }}
                 >
-                  Retour : {stopBIdx >= 0 ? `${stopBName} → ${stopAName}` : 'Choisir B'}
+                  {retourLabel}
                 </button>
               </div>
-
-              {/* Route Filter */}
-              <select
-                className="ios-select"
-                style={{ padding: '8px 10px', fontSize: '16px' }}
-                value={routeFilterIdx ?? -1}
-                onChange={(e) => {
-                  const v = Number(e.target.value);
-                  setRouteFilterIdx(v >= 0 ? v : null);
-                }}
-              >
-                <option value={-1}>Toutes les lignes ({routes.length})</option>
-                {routes.map((r, i) => (
-                  <option key={r.id} value={i}>
-                    {r.long}
-                  </option>
-                ))}
-              </select>
             </div>
 
             {/* Passages List */}
             <div className="ios-card" style={{ overflow: 'hidden' }}>
               {passages.length > 0 ? (
-                passages.slice(0, 15).map((p, idx) => {
+                passages.slice(0, 20).map((p, idx) => {
                   const waitMin = p.depMin - nowMin;
                   const dirLabel = p.directionId === 0 ? 'Aller' : 'Retour';
                   return (
@@ -286,7 +325,7 @@ export function SibraBusDialog({ open, onClose }: SibraBusDialogProps) {
                         alignItems: 'center',
                         justifyContent: 'space-between',
                         gap: '10px',
-                        borderBottom: idx < Math.min(passages.length, 15) - 1 ? '1px solid var(--border-subtle)' : undefined,
+                        borderBottom: idx < Math.min(passages.length, 20) - 1 ? '1px solid var(--border-subtle)' : undefined,
                       }}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
@@ -332,7 +371,7 @@ export function SibraBusDialog({ open, onClose }: SibraBusDialogProps) {
                 })
               ) : (
                 <div style={{ padding: '20px 14px', textAlign: 'center', color: 'var(--text-secondary)', fontSize: '13px' }}>
-                  Aucun passage direct trouvé entre ces deux arrêts pour le reste de la journée.
+                  Aucun passage trouvé pour cette ligne/direction sur le reste de la journée.
                 </div>
               )}
             </div>

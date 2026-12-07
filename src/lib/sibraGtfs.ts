@@ -12,7 +12,7 @@ export interface SibraRoute {
   dirs: Record<string, string>;
 }
 
-interface SibraGtfsDataset {
+export interface SibraGtfsDataset {
   stops: SibraStop[];
   routes: SibraRoute[];
   headsigns: string[];
@@ -71,17 +71,34 @@ export function currentParisMinutes(now: Date): number {
   return h * 60 + m;
 }
 
+export function getStopsForRoute(data: SibraGtfsDataset, routeIdx: number): number[] {
+  const seen = new Set<number>();
+  const ordered: number[] = [];
+  for (const trip of data.trips) {
+    if (trip[0] !== routeIdx) continue;
+    const pts = trip[4];
+    for (let i = 0; i < pts.length; i += 2) {
+      const sIdx = pts[i];
+      if (!seen.has(sIdx)) {
+        seen.add(sIdx);
+        ordered.push(sIdx);
+      }
+    }
+  }
+  return ordered.sort((a, b) => data.stops[a].name.localeCompare(data.stops[b].name));
+}
+
 export function findSibraPassages(
   data: SibraGtfsDataset,
   fromStopIdx: number,
   toStopIdx: number | null,
   routeFilterIdx: number | null,
+  directionFilter: number | null,
   now: Date,
 ): SibraPassage[] {
   const dateKey = todayGtfsKey(now);
   let activeServices = new Set(data.dates[dateKey] ?? []);
 
-  // Fallback if date is outside current GTFS calendar window: use all services
   if (activeServices.size === 0) {
     const firstKey = Object.keys(data.dates)[0];
     if (firstKey) activeServices = new Set(data.dates[firstKey]);
@@ -94,6 +111,7 @@ export function findSibraPassages(
     const [rIdx, dirId, svcIdx, hsIdx, pts] = trip;
     if (!activeServices.has(svcIdx)) continue;
     if (routeFilterIdx !== null && rIdx !== routeFilterIdx) continue;
+    if (toStopIdx === null && directionFilter !== null && dirId !== directionFilter) continue;
 
     let depMin: number | null = null;
     let arrMin: number | null = null;
