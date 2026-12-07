@@ -113,9 +113,9 @@ export function SettingsView({
             value={settings.refreshMinutes}
             onChange={(e) => onUpdateSettings({ refreshMinutes: Number(e.target.value) })}
           >
-            <option value={1}>1 min</option>
-            <option value={5}>5 min</option>
             <option value={15}>15 min</option>
+            <option value={30}>30 min</option>
+            <option value={60}>1 heure</option>
             <option value={0}>Manuel</option>
           </select>
         </label>

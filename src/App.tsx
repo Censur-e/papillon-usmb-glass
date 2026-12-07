@@ -27,7 +27,7 @@ const PROFILE_KEY = 'usmb-user-profile-v1';
 
 const DEFAULT_SETTINGS: AppSettings = {
   adeUrl: DEFAULT_USMB_ADE_URL,
-  refreshMinutes: 5,
+  refreshMinutes: 30,
   selectedGroup: 'ALL',
   colorScheme: 'light',
   accent: 'emerald',
