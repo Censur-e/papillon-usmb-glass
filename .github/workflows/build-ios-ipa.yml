@@ -69,8 +69,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION="1.0.${{ github.run_number }}"
+          BUILD_NUM="${{ github.run_number }}"
           TAG="v${VERSION}"
           IPA_SIZE=$(stat -f%z PapillonUSMB.ipa)
+          DIST_SHA256=$(shasum -a 256 dist.zip | awk '{print $1}')
           NOW_ISO=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
           REPO="${{ github.repository }}"
 
@@ -83,6 +85,7 @@ jobs:
           {
             "version": "${VERSION}",
             "url": "https://github.com/${REPO}/releases/download/${TAG}/dist.zip",
+            "checksum": "${DIST_SHA256}",
             "notes": "Mise à jour ${VERSION}"
           }
           EOF
@@ -102,6 +105,8 @@ jobs:
                 "versions": [
                   {
                     "version": "${VERSION}",
+                    "buildVersion": "${BUILD_NUM}",
+                    "minOSVersion": "15.0",
                     "date": "${NOW_ISO}",
                     "localizedDescription": "Build ${VERSION}",
                     "downloadURL": "https://github.com/${REPO}/releases/download/${TAG}/PapillonUSMB.ipa",

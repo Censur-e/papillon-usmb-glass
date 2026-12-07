@@ -8,6 +8,7 @@ const OTA_VERSION_KEY = 'usmb-ota-installed-version';
 export interface OtaManifest {
   version: string;
   url: string;
+  checksum?: string;
   notes?: string;
 }
 
@@ -58,6 +59,7 @@ export async function applyOtaUpdate(manifest: OtaManifest): Promise<void> {
   const bundle = await CapacitorUpdater.download({
     url: manifest.url,
     version: manifest.version,
+    ...(manifest.checksum ? { checksum: manifest.checksum } : {}),
   });
   try {
     localStorage.setItem(OTA_VERSION_KEY, manifest.version);
