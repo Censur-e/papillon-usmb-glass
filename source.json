@@ -8,16 +8,17 @@
       "developerName": "Censur-e",
       "subtitle": "Emploi du temps ADE USMB Annecy style Papillon",
       "localizedDescription": "Emploi du temps en direct ADE USMB Annecy avec design Papillon, Liquid Glass iOS et widgets.",
+      "iconURL": "https://raw.githubusercontent.com/Censur-e/papillon-usmb-glass/main/public/app-icon.png",
       "tintColor": "#18a576",
       "versions": [
         {
-          "version": "1.0.15",
-          "buildVersion": "15",
+          "version": "1.0.16",
+          "buildVersion": "16",
           "minOSVersion": "15.0",
-          "date": "2026-12-07T00:30:09Z",
-          "localizedDescription": "Build 1.0.15",
-          "downloadURL": "https://github.com/Censur-e/papillon-usmb-glass/releases/download/v1.0.15/PapillonUSMB.ipa",
-          "size": 1477791
+          "date": "2026-12-07T00:48:33Z",
+          "localizedDescription": "Build 1.0.16",
+          "downloadURL": "https://github.com/Censur-e/papillon-usmb-glass/releases/download/v1.0.16/PapillonUSMB.ipa",
+          "size": 4046806
         }
       ]
     }
