@@ -1,5 +1,5 @@
-import { ArrowUpRight, Calendar, CheckSquare, ChevronDown, DoorOpen, LayoutGrid, Palette, RefreshCw } from 'lucide-react';
-import { formatFullDate, formatTime, startOfWeekMonday, toDateKey } from '../lib/dateUtils';
+import { ArrowUpRight, Bus, Calendar, CheckSquare, ChevronDown, DoorOpen, LayoutGrid, Palette, QrCode, RefreshCw } from 'lucide-react';
+import { formatFullDate, formatTime, toDateKey } from '../lib/dateUtils';
 import type { CourseEvent, HomeworkTask, UserProfile } from '../types';
 import { CourseCard } from './CourseCard';
 
@@ -16,6 +16,8 @@ interface HomeViewProps {
   onOpenWidgetsPreview: () => void;
   onOpenProfile: () => void;
   onOpenFreeRooms: () => void;
+  onOpenSibraBus: () => void;
+  onOpenShareCompare: () => void;
 }
 
 export function HomeView({
@@ -31,6 +33,8 @@ export function HomeView({
   onOpenWidgetsPreview,
   onOpenProfile,
   onOpenFreeRooms,
+  onOpenSibraBus,
+  onOpenShareCompare,
 }: HomeViewProps) {
   const now = new Date();
   const currentCourse = events.find((e) => e.start <= now && e.end > now) ?? null;
@@ -48,10 +52,6 @@ export function HomeView({
         ? events.filter((e) => toDateKey(e.start) === nextDayKey)
         : [];
   const isShowingTomorrow = todayCourses.length === 0 && displayCourses.length > 0;
-  const weekStart = startOfWeekMonday(now);
-  const weekEnd = new Date(weekStart);
-  weekEnd.setDate(weekEnd.getDate() + 7);
-  const weekCourseCount = events.filter((e) => e.start >= weekStart && e.start < weekEnd).length;
 
   const pendingTasks = tasks.filter((t) => !t.completed);
 
@@ -166,7 +166,7 @@ export function HomeView({
 
           <button
             type="button"
-            onClick={() => onNavigateTab('schedule')}
+            onClick={onOpenSibraBus}
             className="glass-pill-tile pressable"
             style={{
               padding: '11px 13px',
@@ -176,11 +176,11 @@ export function HomeView({
               gap: '10px',
             }}
           >
-            <Calendar size={21} style={{ color: '#007aff', flexShrink: 0 }} />
+            <Bus size={21} style={{ color: '#0284c7', flexShrink: 0 }} />
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: '13.5px', fontWeight: 700 }}>Semaine</div>
+              <div style={{ fontSize: '13.5px', fontWeight: 700 }}>Bus SIBRA</div>
               <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-                {weekCourseCount} cours
+                Arrêt IUT
               </div>
             </div>
           </button>
@@ -197,7 +197,7 @@ export function HomeView({
               gap: '10px',
             }}
           >
-            <DoorOpen size={21} style={{ color: '#0284c7', flexShrink: 0 }} />
+            <DoorOpen size={21} style={{ color: '#0ea5e9', flexShrink: 0 }} />
             <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: '13.5px', fontWeight: 700 }}>Salles libres</div>
               <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>IUT Annecy</div>
@@ -206,7 +206,7 @@ export function HomeView({
 
           <button
             type="button"
-            onClick={() => onNavigateTab('tasks')}
+            onClick={onOpenShareCompare}
             className="glass-pill-tile pressable"
             style={{
               padding: '11px 13px',
@@ -216,11 +216,11 @@ export function HomeView({
               gap: '10px',
             }}
           >
-            <CheckSquare size={21} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+            <QrCode size={21} style={{ color: 'var(--accent)', flexShrink: 0 }} />
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: '13.5px', fontWeight: 700 }}>Tâches</div>
+              <div style={{ fontSize: '13.5px', fontWeight: 700 }}>Potes &amp; QR</div>
               <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-                {pendingTasks.length > 0 ? `${pendingTasks.length} à faire` : 'Aucune tâche'}
+                Créneaux libres
               </div>
             </div>
           </button>

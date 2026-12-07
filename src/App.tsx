@@ -7,6 +7,8 @@ import { HomeView } from './components/HomeView';
 import { OnboardingModal } from './components/OnboardingModal';
 import { ScheduleView } from './components/ScheduleView';
 import { SettingsView } from './components/SettingsView';
+import { ShareCompareDialog } from './components/ShareCompareDialog';
+import { SibraBusDialog } from './components/SibraBusDialog';
 import { TasksView } from './components/TasksView';
 import { WidgetsPreviewDialog } from './components/WidgetsPreviewDialog';
 import { fetchAndSyncAde, loadCachedEvents } from './lib/adeSync';
@@ -76,6 +78,8 @@ export function App() {
   const [selectedCourse, setSelectedCourse] = useState<CourseEvent | null>(null);
   const [showWidgetsPreview, setShowWidgetsPreview] = useState(false);
   const [showFreeRooms, setShowFreeRooms] = useState(false);
+  const [showSibraBus, setShowSibraBus] = useState(false);
+  const [showShareCompare, setShowShareCompare] = useState(false);
   const [profile, setProfile] = useState<UserProfile>(loadProfile);
   const [showOnboarding, setShowOnboarding] = useState(() => !loadProfile().onboarded);
   const [subjectOverrides, setSubjectOverrides] = useState<SubjectOverridesMap>(loadSubjectOverrides);
@@ -302,6 +306,8 @@ export function App() {
                     onOpenWidgetsPreview={() => setShowWidgetsPreview(true)}
                     onOpenProfile={() => setShowOnboarding(true)}
                     onOpenFreeRooms={() => setShowFreeRooms(true)}
+                    onOpenSibraBus={() => setShowSibraBus(true)}
+                    onOpenShareCompare={() => setShowShareCompare(true)}
                   />
                 )}
 
@@ -473,6 +479,15 @@ export function App() {
         open={showFreeRooms}
         events={events}
         onClose={() => setShowFreeRooms(false)}
+      />
+
+      <SibraBusDialog open={showSibraBus} onClose={() => setShowSibraBus(false)} />
+
+      <ShareCompareDialog
+        open={showShareCompare}
+        adeUrl={settings.adeUrl}
+        myEvents={filteredEvents}
+        onClose={() => setShowShareCompare(false)}
       />
 
       <OnboardingModal
