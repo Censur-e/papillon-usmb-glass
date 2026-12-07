@@ -76,6 +76,8 @@ body {
   min-height: 100dvh;
   background-color: var(--bg-canvas);
   color: var(--text-primary);
+  touch-action: manipulation;
+  -webkit-text-size-adjust: 100%;
 }
 
 .app-viewport {
@@ -386,7 +388,7 @@ dialog.papillon-dialog::backdrop {
   border: 1px solid var(--border-subtle);
   background: var(--surface-card);
   color: var(--text-primary);
-  font-size: 14px;
+  font-size: 16px;
   font-family: inherit;
   outline: none;
 }

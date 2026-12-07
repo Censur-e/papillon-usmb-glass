@@ -56,20 +56,23 @@ function detectChanges(prev: CourseEvent[], next: CourseEvent[]): { events: Cour
 
 async function fetchRawFeedText(adeUrl: string): Promise<string> {
   if (Capacitor.isNativePlatform()) {
-    const response = await CapacitorHttp.get({
-      url: adeUrl,
-      headers: {
-        Accept: 'text/calendar, text/xml, application/rss+xml, */*',
-      },
-      responseType: 'text',
-    });
-    if (response.status < 200 || response.status >= 300) {
+    try {
+      const response = await CapacitorHttp.get({
+        url: adeUrl,
+        headers: {
+          Accept: 'text/calendar, text/xml, application/rss+xml, */*',
+        },
+      });
+      if (response.status >= 200 && response.status < 300 && response.data) {
+        return typeof response.data === 'string' ? response.data : JSON.stringify(response.data);
+      }
       throw new Error(`HTTP ${response.status}`);
+    } catch {
+      // Fallback to patched fetch if CapacitorHttp.get fails
+      const res = await fetch(adeUrl, { cache: 'no-store' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.text();
     }
-    if (typeof response.data === 'string') {
-      return response.data;
-    }
-    return String(response.data ?? '');
   }
 
   const res = await fetch(`/api/fetch-ics?url=${encodeURIComponent(adeUrl)}`, { cache: 'no-store' });
@@ -104,13 +107,13 @@ export async function fetchAndSyncAde(adeUrl: string, previousEvents: CourseEven
       changedCount,
     };
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Erreur réseau';
+    const message = err instanceof Error ? err.message : String(err);
     return {
       events: previousEvents,
       syncedAt: Date.now(),
       fromCache: true,
       changedCount: 0,
-      error: `Mode hors-ligne actif (${message})`,
+      error: `Synchro ADE échouée : ${message}`,
     };
   }
 }

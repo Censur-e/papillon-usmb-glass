@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Calendar, CheckSquare, Clock, Home, MapPin, Settings } from 'lucide-react';
 import { CourseDetailDialog } from './components/CourseDetailDialog';
-import { CrousMenuDialog } from './components/CrousMenuDialog';
 import { FreeRoomsDialog } from './components/FreeRoomsDialog';
 import { HomeView } from './components/HomeView';
 import { OnboardingModal } from './components/OnboardingModal';
@@ -72,9 +71,9 @@ export function App() {
   const [events, setEvents] = useState<CourseEvent[]>(() => loadCachedEvents().events);
   const [lastSyncAt, setLastSyncAt] = useState<number | null>(() => loadCachedEvents().syncedAt);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
   const [selectedCourse, setSelectedCourse] = useState<CourseEvent | null>(null);
   const [showWidgetsPreview, setShowWidgetsPreview] = useState(false);
-  const [showCrousMenu, setShowCrousMenu] = useState(false);
   const [showFreeRooms, setShowFreeRooms] = useState(false);
   const [profile, setProfile] = useState<UserProfile>(loadProfile);
   const [showOnboarding, setShowOnboarding] = useState(() => !loadProfile().onboarded);
@@ -134,6 +133,7 @@ export function App() {
       const result = await fetchAndSyncAde(targetUrl, events);
       setEvents(result.events);
       setLastSyncAt(result.syncedAt);
+      setSyncError(result.error ?? null);
       setIsSyncing(false);
       if (settings.notificationsEnabled) {
         void scheduleCourseNotifications(result.events, true);
@@ -262,13 +262,13 @@ export function App() {
                 events={filteredEvents}
                 tasks={tasks}
                 isSyncing={isSyncing}
+                syncError={syncError}
                 onSync={() => void runSync()}
                 onSelectCourse={setSelectedCourse}
                 onToggleTask={handleToggleTask}
                 onNavigateTab={(tab) => switchTab(tab)}
                 onOpenWidgetsPreview={() => setShowWidgetsPreview(true)}
                 onOpenProfile={() => setShowOnboarding(true)}
-                onOpenCrousMenu={() => setShowCrousMenu(true)}
                 onOpenFreeRooms={() => setShowFreeRooms(true)}
               />
             )}
@@ -297,8 +297,10 @@ export function App() {
               <SettingsView
                 settings={settings}
                 availableGroups={availableGroups}
+                eventsCount={filteredEvents.length}
                 isSyncing={isSyncing}
                 lastSyncAt={lastSyncAt}
+                syncError={syncError}
                 otaUpdate={otaUpdate}
                 isCheckingOta={isCheckingOta}
                 isApplyingOta={isApplyingOta}
@@ -444,8 +446,6 @@ export function App() {
         events={filteredEvents}
         onClose={() => setShowWidgetsPreview(false)}
       />
-
-      <CrousMenuDialog open={showCrousMenu} onClose={() => setShowCrousMenu(false)} />
 
       <FreeRoomsDialog
         open={showFreeRooms}

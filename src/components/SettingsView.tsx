@@ -7,8 +7,10 @@ import type { AccentId, AppSettings, ColorSchemePref } from '../types';
 interface SettingsViewProps {
   settings: AppSettings;
   availableGroups: string[];
+  eventsCount: number;
   isSyncing: boolean;
   lastSyncAt: number | null;
+  syncError: string | null;
   otaUpdate: OtaManifest | null;
   isCheckingOta: boolean;
   isApplyingOta: boolean;
@@ -31,8 +33,10 @@ const PAPILLON_ACCENTS: { id: AccentId; label: string; color: string }[] = [
 export function SettingsView({
   settings,
   availableGroups,
+  eventsCount,
   isSyncing,
   lastSyncAt,
+  syncError,
   otaUpdate,
   isCheckingOta,
   isApplyingOta,
@@ -63,12 +67,16 @@ export function SettingsView({
       <form onSubmit={handleApplyUrl} className="ios-card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <h3 style={{ margin: 0, fontSize: '15.5px', fontWeight: 700 }}>Gestion des iCal ADE</h3>
-          {lastSyncAt && (
-            <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-              {new Date(lastSyncAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
-            </span>
-          )}
+          <span style={{ fontSize: '12px', color: syncError ? '#dc2626' : 'var(--text-secondary)', fontWeight: 600 }}>
+            {syncError ? 'Erreur' : `${eventsCount} cours`}
+            {lastSyncAt && !syncError ? ` · ${new Date(lastSyncAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : ''}
+          </span>
         </div>
+        {syncError && (
+          <div style={{ fontSize: '12px', color: '#dc2626', fontWeight: 600 }}>
+            {syncError}
+          </div>
+        )}
 
         <input
           className="ios-input"

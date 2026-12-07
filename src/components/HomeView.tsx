@@ -1,5 +1,5 @@
-import { ArrowUpRight, Calendar, CheckSquare, ChevronDown, DoorOpen, LayoutGrid, Palette, RefreshCw, Utensils } from 'lucide-react';
-import { formatFullDate, formatTime, toDateKey } from '../lib/dateUtils';
+import { ArrowUpRight, Calendar, CheckSquare, ChevronDown, DoorOpen, LayoutGrid, Palette, RefreshCw } from 'lucide-react';
+import { formatFullDate, formatTime, startOfWeekMonday, toDateKey } from '../lib/dateUtils';
 import type { CourseEvent, HomeworkTask, UserProfile } from '../types';
 import { CourseCard } from './CourseCard';
 
@@ -8,13 +8,13 @@ interface HomeViewProps {
   events: CourseEvent[];
   tasks: HomeworkTask[];
   isSyncing: boolean;
+  syncError: string | null;
   onSync: () => void;
   onSelectCourse: (course: CourseEvent) => void;
   onToggleTask: (id: string) => void;
   onNavigateTab: (tab: 'schedule' | 'tasks' | 'settings') => void;
   onOpenWidgetsPreview: () => void;
   onOpenProfile: () => void;
-  onOpenCrousMenu: () => void;
   onOpenFreeRooms: () => void;
 }
 
@@ -23,13 +23,13 @@ export function HomeView({
   events,
   tasks,
   isSyncing,
+  syncError,
   onSync,
   onSelectCourse,
   onToggleTask,
   onNavigateTab,
   onOpenWidgetsPreview,
   onOpenProfile,
-  onOpenCrousMenu,
   onOpenFreeRooms,
 }: HomeViewProps) {
   const now = new Date();
@@ -48,6 +48,10 @@ export function HomeView({
         ? events.filter((e) => toDateKey(e.start) === nextDayKey)
         : [];
   const isShowingTomorrow = todayCourses.length === 0 && displayCourses.length > 0;
+  const weekStart = startOfWeekMonday(now);
+  const weekEnd = new Date(weekStart);
+  weekEnd.setDate(weekEnd.getDate() + 7);
+  const weekCourseCount = events.filter((e) => e.start >= weekStart && e.start < weekEnd).length;
 
   const pendingTasks = tasks.filter((t) => !t.completed);
 
@@ -162,7 +166,7 @@ export function HomeView({
 
           <button
             type="button"
-            onClick={onOpenCrousMenu}
+            onClick={() => onNavigateTab('schedule')}
             className="glass-pill-tile pressable"
             style={{
               padding: '11px 13px',
@@ -172,10 +176,12 @@ export function HomeView({
               gap: '10px',
             }}
           >
-            <Utensils size={21} style={{ color: '#65a30d', flexShrink: 0 }} />
+            <Calendar size={21} style={{ color: '#007aff', flexShrink: 0 }} />
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: '13.5px', fontWeight: 700 }}>Menu</div>
-              <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>RU Annecy</div>
+              <div style={{ fontSize: '13.5px', fontWeight: 700 }}>Semaine</div>
+              <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
+                {weekCourseCount} cours
+              </div>
             </div>
           </button>
 
@@ -257,7 +263,7 @@ export function HomeView({
             </div>
           ) : (
             <div style={{ padding: '18px 8px', textAlign: 'center', color: 'var(--text-secondary)', fontSize: '13.5px' }}>
-              Aucun cours prévu.
+              {syncError ? syncError : 'Aucun cours prévu.'}
             </div>
           )}
         </section>
