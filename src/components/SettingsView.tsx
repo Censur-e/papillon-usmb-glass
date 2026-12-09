@@ -140,6 +140,16 @@ export function SettingsView({
             </option>
           ))}
         </select>
+
+        <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '13.5px', fontWeight: 600 }}>
+          <span>Initiaux uniquement (masquer alternants)</span>
+          <input
+            type="checkbox"
+            checked={settings.excludeAlternants}
+            onChange={(e) => onUpdateSettings({ excludeAlternants: e.target.checked })}
+            style={{ width: '18px', height: '18px' }}
+          />
+        </label>
       </div>
 
       {/* Papillon Color Picker (matching Image 2) */}

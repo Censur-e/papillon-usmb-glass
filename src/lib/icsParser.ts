@@ -76,6 +76,11 @@ export function paletteForSubject(code: string): SubjectPalette {
   return SUBJECT_PALETTES[hash % SUBJECT_PALETTES.length];
 }
 
+export function isAlternantEvent(ev: Pick<CourseEvent, 'groups' | 'summary' | 'rawDescription'>): boolean {
+  const haystack = `${ev.groups.join(' ')} ${ev.summary} ${ev.rawDescription}`;
+  return /(\b(ALT|ALTERNANT|ALTERNANCE|FA|APP|APPRENTI)\b|_ALT\b|\bALT_|\bRT\d*_?FA\b)/i.test(haystack);
+}
+
 export function matchesUsmbGroup(eventGroups: string[], selectedGroup: string): boolean {
   if (selectedGroup === 'ALL' || eventGroups.length === 0) return true;
   if (eventGroups.includes(selectedGroup)) return true;

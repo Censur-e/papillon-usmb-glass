@@ -13,7 +13,7 @@ import { TasksView } from './components/TasksView';
 import { WidgetsPreviewDialog } from './components/WidgetsPreviewDialog';
 import { fetchAndSyncAde, loadCachedEvents } from './lib/adeSync';
 import { formatCountdown } from './lib/dateUtils';
-import { DEFAULT_USMB_ADE_URL, matchesUsmbGroup } from './lib/icsParser';
+import { DEFAULT_USMB_ADE_URL, isAlternantEvent, matchesUsmbGroup } from './lib/icsParser';
 import { applyOtaUpdate, checkOtaUpdate, notifyOtaReady, type OtaManifest } from './lib/otaUpdater';
 import { requestNotificationPermission, scheduleCourseNotifications } from './lib/notifications';
 import {
@@ -32,6 +32,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   adeUrl: DEFAULT_USMB_ADE_URL,
   refreshMinutes: 30,
   selectedGroup: 'ALL',
+  excludeAlternants: true,
   colorScheme: 'light',
   accent: 'emerald',
   phoneFrame: true,
@@ -212,8 +213,11 @@ export function App() {
 
   const filteredEvents = useMemo(() => {
     const overridden = applySubjectOverrides(events, subjectOverrides);
-    return overridden.filter((ev) => matchesUsmbGroup(ev.groups, settings.selectedGroup));
-  }, [events, settings.selectedGroup, subjectOverrides]);
+    return overridden.filter((ev) => {
+      if (settings.excludeAlternants && isAlternantEvent(ev)) return false;
+      return matchesUsmbGroup(ev.groups, settings.selectedGroup);
+    });
+  }, [events, settings.selectedGroup, settings.excludeAlternants, subjectOverrides]);
 
   const handleSaveSubjectOverride = (subjectCode: string, override: SubjectOverride | null) => {
     setSubjectOverrides((prev) => {

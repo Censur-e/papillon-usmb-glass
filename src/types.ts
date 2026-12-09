@@ -69,6 +69,7 @@ export interface AppSettings {
   adeUrl: string;
   refreshMinutes: number;
   selectedGroup: string;
+  excludeAlternants: boolean;
   colorScheme: ColorSchemePref;
   accent: AccentId;
   phoneFrame: boolean;
