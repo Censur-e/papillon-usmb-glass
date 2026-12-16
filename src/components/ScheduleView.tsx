@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { Calendar, Check, ChevronLeft, ChevronRight, Coffee, List, MoreHorizontal, Settings2, Users, Utensils } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { fetchAndSyncAde } from '../lib/adeSync';
-import { deserializeEvents, matchesUsmbGroup, serializeEvents } from '../lib/icsParser';
+import { deserializeEvents, serializeEvents } from '../lib/icsParser';
 import { RT1_GROUP_CALENDARS, TEACHER_CALENDARS, type TeacherCalendar } from '../lib/teachersAde';
 import {
   addDays,
@@ -26,7 +26,7 @@ interface ScheduleViewProps {
 const FRIEND_URL_KEY = 'usmb-friend-ade-url-v1';
 const FRIEND_LABEL_KEY = 'usmb-friend-label-v1';
 
-export function ScheduleView({ events, allEvents, availableGroups, onSelectCourse, onOpenSettings }: ScheduleViewProps) {
+export function ScheduleView({ events, onSelectCourse, onOpenSettings }: ScheduleViewProps) {
   const [selectedDate, setSelectedDate] = useState<Date>(() => {
     const now = new Date();
     if (now.getDay() === 0) return addDays(now, 1);
@@ -58,11 +58,10 @@ export function ScheduleView({ events, allEvents, availableGroups, onSelectCours
   const weekDays = useMemo(() => Array.from({ length: 6 }, (_, i) => addDays(weekStart, i)), [weekStart]);
 
   const activeEvents = useMemo(() => {
-    if (peekMode === 'me') return events;
     if (peekMode === 'friend') return friendEvents;
     if (peekMode.startsWith('teacher:')) return teacherEvents;
-    return allEvents.filter((ev) => matchesUsmbGroup(ev.groups, peekMode));
-  }, [peekMode, events, friendEvents, teacherEvents, allEvents]);
+    return events;
+  }, [peekMode, events, friendEvents, teacherEvents]);
 
   const handleSelectTeacher = async (teacher: TeacherCalendar) => {
     const cacheKey = `usmb-teacher-cache-${teacher.id}-v1`;
@@ -244,9 +243,6 @@ export function ScheduleView({ events, allEvents, availableGroups, onSelectCours
               exit={{ opacity: 0, scale: 0.94, y: -4 }}
               transition={{ duration: 0.18, ease: [0.23, 1, 0.32, 1] }}
             >
-              <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '8px' }}>
-                Emploi du temps affiché
-              </div>
               <button
                 type="button"
                 onClick={() => {
@@ -271,34 +267,6 @@ export function ScheduleView({ events, allEvents, availableGroups, onSelectCours
                 <span>Mon emploi du temps</span>
                 {peekMode === 'me' && <Check size={14} />}
               </button>
-
-              {availableGroups.map((g) => (
-                <button
-                  key={g}
-                  type="button"
-                  onClick={() => {
-                    setPeekMode(g);
-                    setShowGroupPopover(false);
-                  }}
-                  style={{
-                    width: '100%',
-                    border: 'none',
-                    background: peekMode === g ? 'var(--accent-soft)' : 'transparent',
-                    color: peekMode === g ? 'var(--accent)' : 'var(--text-primary)',
-                    padding: '7px 10px',
-                    borderRadius: '10px',
-                    textAlign: 'left',
-                    fontSize: '13px',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                  }}
-                >
-                  <span>Groupe {g}</span>
-                  {peekMode === g && <Check size={14} />}
-                </button>
-              ))}
 
               <div style={{ height: '1px', background: 'var(--border-subtle)', margin: '8px 0' }} />
 
