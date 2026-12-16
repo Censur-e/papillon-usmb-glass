@@ -191,23 +191,37 @@ export function HomeView({
           </div>
         </div>
 
-        {/* 2x2 Frosted Quick Info Pills */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+        {/* 2x2 Papillon Liquid Glass Quick Info Tiles (matching HomeHeaderButton.ios.tsx) */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
           <button
             type="button"
             onClick={() => (heroCourse ? onSelectCourse(heroCourse) : onNavigateTab('schedule'))}
             className="glass-pill-tile pressable"
             style={{
-              padding: '11px 13px',
+              '--tile-tint': 'rgba(200, 0, 173, 0.08)',
+              padding: '10px',
               textAlign: 'left',
               display: 'flex',
               alignItems: 'center',
-              gap: '10px',
-            }}
+              gap: '9px',
+            } as React.CSSProperties}
           >
-            <span style={{ fontSize: '21px' }}>{heroCourse?.emoji ?? '📅'}</span>
+            <div
+              style={{
+                width: '38px',
+                height: '38px',
+                borderRadius: '999px',
+                background: 'rgba(200, 0, 173, 0.14)',
+                display: 'grid',
+                placeItems: 'center',
+                fontSize: '19px',
+                flexShrink: 0,
+              }}
+            >
+              {heroCourse?.emoji ?? '📅'}
+            </div>
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: '13.5px', fontWeight: 700 }}>Prochain cours</div>
+              <div style={{ fontSize: '13.5px', fontWeight: 700, opacity: 0.92 }}>Prochain cours</div>
               <div
                 style={{
                   fontSize: '12px',
@@ -227,16 +241,29 @@ export function HomeView({
             onClick={onOpenSibraBus}
             className="glass-pill-tile pressable"
             style={{
-              padding: '11px 13px',
+              '--tile-tint': 'rgba(0, 128, 255, 0.08)',
+              padding: '10px',
               textAlign: 'left',
               display: 'flex',
               alignItems: 'center',
-              gap: '10px',
-            }}
+              gap: '9px',
+            } as React.CSSProperties}
           >
-            <Bus size={21} style={{ color: '#0284c7', flexShrink: 0 }} />
+            <div
+              style={{
+                width: '38px',
+                height: '38px',
+                borderRadius: '999px',
+                background: 'rgba(0, 128, 255, 0.14)',
+                display: 'grid',
+                placeItems: 'center',
+                flexShrink: 0,
+              }}
+            >
+              <Bus size={20} style={{ color: '#0080ff' }} />
+            </div>
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: '13.5px', fontWeight: 700 }}>Bus SIBRA</div>
+              <div style={{ fontSize: '13.5px', fontWeight: 700, opacity: 0.92 }}>Bus SIBRA</div>
               <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
                 Arrêt IUT
               </div>
@@ -248,16 +275,29 @@ export function HomeView({
             onClick={onOpenFreeRooms}
             className="glass-pill-tile pressable"
             style={{
-              padding: '11px 13px',
+              '--tile-tint': 'rgba(70, 199, 0, 0.08)',
+              padding: '10px',
               textAlign: 'left',
               display: 'flex',
               alignItems: 'center',
-              gap: '10px',
-            }}
+              gap: '9px',
+            } as React.CSSProperties}
           >
-            <DoorOpen size={21} style={{ color: '#0ea5e9', flexShrink: 0 }} />
+            <div
+              style={{
+                width: '38px',
+                height: '38px',
+                borderRadius: '999px',
+                background: 'rgba(70, 199, 0, 0.16)',
+                display: 'grid',
+                placeItems: 'center',
+                flexShrink: 0,
+              }}
+            >
+              <DoorOpen size={20} style={{ color: '#34a800' }} />
+            </div>
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: '13.5px', fontWeight: 700 }}>Salles libres</div>
+              <div style={{ fontSize: '13.5px', fontWeight: 700, opacity: 0.92 }}>Salles libres</div>
               <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>IUT Annecy</div>
             </div>
           </button>
@@ -267,16 +307,29 @@ export function HomeView({
             onClick={onOpenShareCompare}
             className="glass-pill-tile pressable"
             style={{
-              padding: '11px 13px',
+              '--tile-tint': 'rgba(41, 148, 122, 0.09)',
+              padding: '10px',
               textAlign: 'left',
               display: 'flex',
               alignItems: 'center',
-              gap: '10px',
-            }}
+              gap: '9px',
+            } as React.CSSProperties}
           >
-            <QrCode size={21} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+            <div
+              style={{
+                width: '38px',
+                height: '38px',
+                borderRadius: '999px',
+                background: 'var(--accent-soft)',
+                display: 'grid',
+                placeItems: 'center',
+                flexShrink: 0,
+              }}
+            >
+              <QrCode size={20} style={{ color: 'var(--accent)' }} />
+            </div>
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: '13.5px', fontWeight: 700 }}>Potes &amp; QR</div>
+              <div style={{ fontSize: '13.5px', fontWeight: 700, opacity: 0.92 }}>Potes &amp; QR</div>
               <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
                 Créneaux libres
               </div>

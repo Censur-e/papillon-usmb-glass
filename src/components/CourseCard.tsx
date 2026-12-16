@@ -16,7 +16,7 @@ export function CourseCard({ course, onSelect, isCurrent = false }: CourseCardPr
   const p = course.palette;
 
   const cardStyle = {
-    '--card-bg': `light-dark(${p.bgLight}, ${p.bgDark})`,
+    '--card-bg': `linear-gradient(180deg, color-mix(in srgb, light-dark(${p.bgLight}, ${p.bgDark}) 78%, light-dark(#ffffff, #121212)) 0%, light-dark(${p.bgLight}, ${p.bgDark}) 100%)`,
     '--card-border': isCurrent ? p.accent : `light-dark(${p.borderLight}, ${p.borderDark})`,
     '--card-text': `light-dark(${p.textLight}, ${p.textDark})`,
   } as CSSProperties;

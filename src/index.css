@@ -6,18 +6,19 @@
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
-  --accent: #18a576;
-  --accent-soft: light-dark(rgba(24, 165, 118, 0.14), rgba(52, 211, 153, 0.2));
-  --header-wash-1: light-dark(rgba(196, 181, 253, 0.52), rgba(76, 29, 149, 0.28));
-  --header-wash-2: light-dark(rgba(167, 243, 208, 0.44), rgba(6, 78, 59, 0.24));
+  --accent: #29947A;
+  --accent-soft: light-dark(rgba(41, 148, 122, 0.14), rgba(41, 148, 122, 0.24));
+  --header-wash-1: light-dark(rgba(167, 139, 250, 0.44), rgba(91, 33, 182, 0.32));
+  --header-wash-2: light-dark(rgba(56, 189, 248, 0.34), rgba(12, 74, 110, 0.28));
+  --header-wash-3: light-dark(rgba(41, 148, 122, 0.30), rgba(6, 78, 59, 0.28));
 
-  /* Apple iOS 26 Surfaces & Liquid Glass */
-  --bg-canvas: light-dark(#f4f5f7, #000000);
-  --surface-card: light-dark(#ffffff, #1c1c1e);
-  --surface-glass: light-dark(rgba(255, 255, 255, 0.74), rgba(28, 28, 30, 0.76));
-  --surface-glass-strong: light-dark(rgba(255, 255, 255, 0.86), rgba(34, 34, 38, 0.88));
+  /* Official PapillonApp Theme.ts Surfaces & Liquid Glass */
+  --bg-canvas: light-dark(#F3F6F7, #000000);
+  --surface-card: light-dark(#FFFFFF, #121212);
+  --surface-glass: light-dark(rgba(255, 255, 255, 0.72), rgba(20, 20, 22, 0.76));
+  --surface-glass-strong: light-dark(rgba(255, 255, 255, 0.88), rgba(28, 28, 32, 0.88));
 
-  --text-primary: light-dark(#0f172a, #f9fafb);
+  --text-primary: light-dark(#000000, #FFFFFF);
   --text-secondary: light-dark(#64748b, #9ca3af);
   --text-muted: light-dark(#94a3b8, #6b7280);
 
@@ -50,8 +51,8 @@
 }
 
 :root[data-accent='emerald'] {
-  --accent: #18a576;
-  --accent-soft: light-dark(rgba(24, 165, 118, 0.14), rgba(52, 211, 153, 0.2));
+  --accent: #29947A;
+  --accent-soft: light-dark(rgba(41, 148, 122, 0.14), rgba(41, 148, 122, 0.24));
 }
 :root[data-accent='blue'] {
   --accent: #007aff;
@@ -140,30 +141,44 @@ a,
   }
 }
 
-/* Soft Top Atmospheric Wash on Home */
+/* Papillon Wallpaper Mesh + Masked Fade (matching Wallpaper.tsx & HomeHeader.tsx) */
 .home-top-wash {
   position: relative;
   padding: calc(14px + env(safe-area-inset-top, 0px)) 14px 16px;
+  isolation: isolate;
+}
+
+.home-top-wash::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 -24px 0;
+  z-index: -1;
+  pointer-events: none;
   background:
-    radial-gradient(ellipse at 16% 0%, var(--header-wash-1) 0%, transparent 66%),
-    radial-gradient(ellipse at 86% 12%, var(--header-wash-2) 0%, transparent 62%);
+    radial-gradient(ellipse at 14% 8%, var(--header-wash-1) 0%, transparent 64%),
+    radial-gradient(ellipse at 86% 14%, var(--header-wash-2) 0%, transparent 58%),
+    radial-gradient(ellipse at 52% 45%, var(--header-wash-3) 0%, transparent 66%);
+  mask-image: linear-gradient(to bottom, #000 50%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 50%, transparent 100%);
 }
 
 .ios-card {
   background: var(--surface-card);
   border: 1px solid var(--border-subtle);
-  border-radius: 24px;
+  border-radius: 25px;
   box-shadow: var(--shadow-card);
 }
 
 .glass-pill-tile {
-  background: light-dark(rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.08));
-  backdrop-filter: blur(22px) saturate(180%);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  background:
+    linear-gradient(180deg, light-dark(rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.08)) 0%, light-dark(rgba(255, 255, 255, 0.56), rgba(255, 255, 255, 0.04)) 100%),
+    var(--tile-tint, transparent);
+  backdrop-filter: blur(26px) saturate(190%);
+  -webkit-backdrop-filter: blur(26px) saturate(190%);
   border: 1px solid var(--border-glass);
-  border-radius: 18px;
+  border-radius: 22px;
   box-shadow:
-    0 2px 10px rgba(15, 23, 42, 0.045),
+    0 2px 12px rgba(15, 23, 42, 0.05),
     inset 0 1px 0 var(--specular-top);
 }
 
@@ -232,8 +247,8 @@ a,
   min-width: 0;
   overflow: hidden;
   text-align: left;
-  border-radius: 20px;
-  padding: 12px 14px;
+  border-radius: 25px;
+  padding: 13px 15px;
   display: flex;
   align-items: stretch;
   gap: 11px;
@@ -256,8 +271,8 @@ a,
 }
 
 .course-bar {
-  width: 4px;
-  border-radius: 999px;
+  width: 6px;
+  border-radius: 300px;
   flex-shrink: 0;
 }
 

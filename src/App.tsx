@@ -370,9 +370,9 @@ export function App() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
                   <span
                     style={{
-                      width: '3.5px',
-                      height: '24px',
-                      borderRadius: '999px',
+                      width: '5px',
+                      height: '26px',
+                      borderRadius: '5px',
                       background: nextOrCurrent.palette.accent,
                       flexShrink: 0,
                     }}
