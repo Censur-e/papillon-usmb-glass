@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeftRight, Bus, ExternalLink, RefreshCw, X } from 'lucide-react';
 import {
+  SIBRA_PREFS_KEYS,
   currentParisMinutes,
   findSibraPassages,
   formatMinutes,
   getStopsForRoute,
   loadSibraDataset,
+  notifySibraPrefsChanged,
+  resolveSibraSelection,
   type SibraGtfsDataset,
 } from '../lib/sibraGtfs';
 import { IosBottomSheet } from './IosBottomSheet';
@@ -14,9 +17,6 @@ interface SibraBusDialogProps {
   open: boolean;
   onClose: () => void;
 }
-
-const STOP_A_KEY = 'usmb-sibra-stop-a-v1';
-const STOP_B_KEY = 'usmb-sibra-stop-b-v1';
 
 export function SibraBusDialog({ open, onClose }: SibraBusDialogProps) {
   const [dataset, setDataset] = useState<SibraGtfsDataset | null>(null);
@@ -36,24 +36,11 @@ export function SibraBusDialog({ open, onClose }: SibraBusDialogProps) {
     void loadSibraDataset()
       .then((d) => {
         setDataset(d);
-
-        const savedA = localStorage.getItem(STOP_A_KEY);
-        const savedB = localStorage.getItem(STOP_B_KEY);
-
-        const idxA = savedA
-          ? d.stops.findIndex((s) => s.id === savedA)
-          : d.stops.findIndex((s) => s.name.toUpperCase() === 'IUT');
-        setStopAIdx(idxA >= 0 ? idxA : 0);
-
-        if (savedB === 'NONE') {
-          setStopBIdx(-1);
-        } else if (savedB) {
-          const idxB = d.stops.findIndex((s) => s.id === savedB);
-          setStopBIdx(idxB >= 0 ? idxB : -1);
-        } else {
-          const gareIdx = d.stops.findIndex((s) => s.name.toUpperCase().includes('GARE QUAI'));
-          setStopBIdx(gareIdx >= 0 ? gareIdx : -1);
-        }
+        const sel = resolveSibraSelection(d);
+        setStopAIdx(sel.stopAIdx);
+        setStopBIdx(sel.stopBIdx);
+        setRouteFilterIdx(sel.routeFilterIdx);
+        setDirectionMode(sel.directionMode);
         setLoading(false);
       })
       .catch((err) => {
@@ -74,15 +61,27 @@ export function SibraBusDialog({ open, onClose }: SibraBusDialogProps) {
 
   const handleSelectRoute = (newRouteIdx: number | null) => {
     setRouteFilterIdx(newRouteIdx);
+    if (dataset) {
+      const routeId = newRouteIdx !== null ? dataset.routes[newRouteIdx]?.id ?? 'ALL' : 'ALL';
+      localStorage.setItem(SIBRA_PREFS_KEYS.routeId, routeId);
+      notifySibraPrefsChanged();
+    }
     if (!dataset || newRouteIdx === null) return;
     const allowed = getStopsForRoute(dataset, newRouteIdx);
     if (allowed.length === 0) return;
     if (!allowed.includes(stopAIdx)) {
       const iutIdx = allowed.find((i) => dataset.stops[i].name.toUpperCase() === 'IUT');
-      setStopAIdx(iutIdx ?? allowed[0]);
+      const nextA = iutIdx ?? allowed[0];
+      setStopAIdx(nextA);
+      if (dataset.stops[nextA]) {
+        localStorage.setItem(SIBRA_PREFS_KEYS.stopA, dataset.stops[nextA].id);
+        notifySibraPrefsChanged();
+      }
     }
     if (stopBIdx >= 0 && !allowed.includes(stopBIdx)) {
       setStopBIdx(-1);
+      localStorage.setItem(SIBRA_PREFS_KEYS.stopB, 'NONE');
+      notifySibraPrefsChanged();
     }
   };
 
@@ -209,7 +208,10 @@ export function SibraBusDialog({ open, onClose }: SibraBusDialogProps) {
                     onChange={(e) => {
                       const idx = Number(e.target.value);
                       setStopAIdx(idx);
-                      if (stops[idx]) localStorage.setItem(STOP_A_KEY, stops[idx].id);
+                      if (stops[idx]) {
+                        localStorage.setItem(SIBRA_PREFS_KEYS.stopA, stops[idx].id);
+                        notifySibraPrefsChanged();
+                      }
                     }}
                   >
                     {stops[stopAIdx] && !filteredStopIndicesA.includes(stopAIdx) && (
@@ -226,7 +228,14 @@ export function SibraBusDialog({ open, onClose }: SibraBusDialogProps) {
                 <button
                   type="button"
                   aria-label="Inverser Aller / Retour"
-                  onClick={() => setDirectionMode((m) => (m === 'aller' ? 'retour' : 'aller'))}
+                  onClick={() =>
+                    setDirectionMode((m) => {
+                      const next = m === 'aller' ? 'retour' : 'aller';
+                      localStorage.setItem(SIBRA_PREFS_KEYS.dir, next);
+                      notifySibraPrefsChanged();
+                      return next;
+                    })
+                  }
                   className="circle-btn"
                   style={{ width: '36px', height: '36px', marginTop: '16px' }}
                 >
@@ -251,7 +260,11 @@ export function SibraBusDialog({ open, onClose }: SibraBusDialogProps) {
                     onChange={(e) => {
                       const idx = Number(e.target.value);
                       setStopBIdx(idx);
-                      localStorage.setItem(STOP_B_KEY, idx >= 0 && stops[idx] ? stops[idx].id : 'NONE');
+                      localStorage.setItem(
+                        SIBRA_PREFS_KEYS.stopB,
+                        idx >= 0 && stops[idx] ? stops[idx].id : 'NONE',
+                      );
+                      notifySibraPrefsChanged();
                     }}
                   >
                     <option value={-1}>Toutes directions</option>
@@ -271,7 +284,11 @@ export function SibraBusDialog({ open, onClose }: SibraBusDialogProps) {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
                 <button
                   type="button"
-                  onClick={() => setDirectionMode('aller')}
+                  onClick={() => {
+                    setDirectionMode('aller');
+                    localStorage.setItem(SIBRA_PREFS_KEYS.dir, 'aller');
+                    notifySibraPrefsChanged();
+                  }}
                   style={{
                     border: 'none',
                     borderRadius: '999px',
@@ -290,7 +307,11 @@ export function SibraBusDialog({ open, onClose }: SibraBusDialogProps) {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setDirectionMode('retour')}
+                  onClick={() => {
+                    setDirectionMode('retour');
+                    localStorage.setItem(SIBRA_PREFS_KEYS.dir, 'retour');
+                    notifySibraPrefsChanged();
+                  }}
                   style={{
                     border: 'none',
                     borderRadius: '999px',

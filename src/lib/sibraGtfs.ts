@@ -142,3 +142,91 @@ export function findSibraPassages(
 
   return results.sort((a, b) => a.depMin - b.depMin);
 }
+
+export const SIBRA_PREFS_KEYS = {
+  stopA: 'usmb-sibra-stop-a-v1',
+  stopB: 'usmb-sibra-stop-b-v1',
+  routeId: 'usmb-sibra-route-v1',
+  dir: 'usmb-sibra-dir-v1',
+} as const;
+
+export const SIBRA_PREFS_EVENT = 'usmb-sibra-prefs-changed';
+
+export function notifySibraPrefsChanged(): void {
+  window.dispatchEvent(new Event(SIBRA_PREFS_EVENT));
+}
+
+export interface SibraSavedSelection {
+  stopAIdx: number;
+  stopBIdx: number;
+  routeFilterIdx: number | null;
+  directionMode: 'aller' | 'retour';
+}
+
+/** Resolve persisted SIBRA stop/line/direction indices against a loaded GTFS dataset. */
+export function resolveSibraSelection(data: SibraGtfsDataset): SibraSavedSelection {
+  const savedA = localStorage.getItem(SIBRA_PREFS_KEYS.stopA);
+  const savedB = localStorage.getItem(SIBRA_PREFS_KEYS.stopB);
+  const savedRoute = localStorage.getItem(SIBRA_PREFS_KEYS.routeId);
+  const savedDir = localStorage.getItem(SIBRA_PREFS_KEYS.dir);
+
+  const idxA = savedA
+    ? data.stops.findIndex((s) => s.id === savedA)
+    : data.stops.findIndex((s) => s.name.toUpperCase() === 'IUT');
+  const stopAIdx = idxA >= 0 ? idxA : 0;
+
+  let stopBIdx = -1;
+  if (savedB === 'NONE') {
+    stopBIdx = -1;
+  } else if (savedB) {
+    const idxB = data.stops.findIndex((s) => s.id === savedB);
+    stopBIdx = idxB >= 0 ? idxB : -1;
+  } else {
+    const gareIdx = data.stops.findIndex((s) => s.name.toUpperCase().includes('GARE QUAI'));
+    stopBIdx = gareIdx >= 0 ? gareIdx : -1;
+  }
+
+  let routeFilterIdx: number | null = null;
+  if (savedRoute && savedRoute !== 'ALL') {
+    const rIdx = data.routes.findIndex((r) => r.id === savedRoute);
+    routeFilterIdx = rIdx >= 0 ? rIdx : null;
+  }
+
+  const directionMode: 'aller' | 'retour' = savedDir === 'retour' ? 'retour' : 'aller';
+  return { stopAIdx, stopBIdx, routeFilterIdx, directionMode };
+}
+
+/** Compute next SIBRA departures using saved stop/line preferences. */
+export function findSavedSibraPassages(
+  data: SibraGtfsDataset,
+  now: Date,
+  minDepartureMin?: number,
+): {
+  fromName: string;
+  toName: string | null;
+  route: SibraRoute | null;
+  passages: SibraPassage[];
+} {
+  const { stopAIdx, stopBIdx, routeFilterIdx, directionMode } = resolveSibraSelection(data);
+  const fromIdx = directionMode === 'aller' ? stopAIdx : stopBIdx >= 0 ? stopBIdx : stopAIdx;
+  const toIdx =
+    directionMode === 'aller'
+      ? stopBIdx >= 0
+        ? stopBIdx
+        : null
+      : stopBIdx >= 0
+        ? stopAIdx
+        : null;
+  const dirFilter = stopBIdx >= 0 ? null : directionMode === 'aller' ? 0 : 1;
+
+  const all = findSibraPassages(data, fromIdx, toIdx, routeFilterIdx, dirFilter, now);
+  const minThreshold = minDepartureMin ?? currentParisMinutes(now) - 2;
+  const passages = all.filter((p) => p.depMin >= minThreshold);
+
+  return {
+    fromName: data.stops[fromIdx]?.name ?? 'IUT',
+    toName: toIdx !== null ? data.stops[toIdx]?.name ?? null : null,
+    route: routeFilterIdx !== null ? data.routes[routeFilterIdx] ?? null : null,
+    passages,
+  };
+}

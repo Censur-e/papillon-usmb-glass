@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Bell, Copy, Download, LayoutGrid, MonitorSmartphone, RefreshCw, RotateCcw, Users } from 'lucide-react';
+import { Bell, Bus, Copy, Download, LayoutGrid, MonitorSmartphone, RefreshCw, RotateCcw, Users } from 'lucide-react';
 import { DEFAULT_USMB_ADE_URL } from '../lib/icsParser';
 import { getInstalledOtaVersion, type OtaManifest } from '../lib/otaUpdater';
 import { RT1_GROUP_CALENDARS } from '../lib/teachersAde';
@@ -245,6 +245,18 @@ export function SettingsView({
             type="checkbox"
             checked={settings.notificationsEnabled}
             onChange={(e) => onUpdateSettings({ notificationsEnabled: e.target.checked })}
+            style={{ width: '18px', height: '18px' }}
+          />
+        </label>
+
+        <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '13.5px', fontWeight: 600 }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+            <Bus size={16} /> Bus en fin de journée (dernier cours)
+          </span>
+          <input
+            type="checkbox"
+            checked={settings.endOfDayBusEnabled}
+            onChange={(e) => onUpdateSettings({ endOfDayBusEnabled: e.target.checked })}
             style={{ width: '18px', height: '18px' }}
           />
         </label>

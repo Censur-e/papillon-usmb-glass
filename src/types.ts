@@ -74,4 +74,5 @@ export interface AppSettings {
   accent: AccentId;
   phoneFrame: boolean;
   notificationsEnabled: boolean;
+  endOfDayBusEnabled: boolean;
 }

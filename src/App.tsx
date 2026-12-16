@@ -37,6 +37,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   accent: 'emerald',
   phoneFrame: true,
   notificationsEnabled: false,
+  endOfDayBusEnabled: true,
 };
 
 function loadSettings(): AppSettings {
@@ -298,6 +299,7 @@ export function App() {
                     profile={profile}
                     events={filteredEvents}
                     tasks={tasks}
+                    endOfDayBusEnabled={settings.endOfDayBusEnabled}
                     isSyncing={isSyncing}
                     syncError={syncError}
                     onSync={() => void runSync(undefined, true)}

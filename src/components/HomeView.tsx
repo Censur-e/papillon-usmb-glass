@@ -1,5 +1,14 @@
+import { useEffect, useState } from 'react';
 import { ArrowUpRight, Bus, Calendar, CheckSquare, ChevronDown, DoorOpen, LayoutGrid, Palette, QrCode, RefreshCw } from 'lucide-react';
 import { formatFullDate, formatTime, toDateKey } from '../lib/dateUtils';
+import {
+  SIBRA_PREFS_EVENT,
+  currentParisMinutes,
+  findSavedSibraPassages,
+  formatMinutes,
+  loadSibraDataset,
+  type SibraGtfsDataset,
+} from '../lib/sibraGtfs';
 import type { CourseEvent, HomeworkTask, UserProfile } from '../types';
 import { CourseCard } from './CourseCard';
 
@@ -7,6 +16,7 @@ interface HomeViewProps {
   profile: UserProfile;
   events: CourseEvent[];
   tasks: HomeworkTask[];
+  endOfDayBusEnabled: boolean;
   isSyncing: boolean;
   syncError: string | null;
   onSync: () => void;
@@ -24,6 +34,7 @@ export function HomeView({
   profile,
   events,
   tasks,
+  endOfDayBusEnabled,
   isSyncing,
   syncError,
   onSync,
@@ -54,6 +65,53 @@ export function HomeView({
   const isShowingTomorrow = todayCourses.length === 0 && displayCourses.length > 0;
 
   const pendingTasks = tasks.filter((t) => !t.completed);
+
+  const lastTodayCourse =
+    todayCourses.length > 0
+      ? todayCourses.reduce((latest, cur) => (cur.end.getTime() > latest.end.getTime() ? cur : latest), todayCourses[0])
+      : null;
+
+  const isEndOfDay =
+    lastTodayCourse !== null &&
+    now.getTime() >= lastTodayCourse.end.getTime() - 35 * 60_000 &&
+    now.getTime() <= lastTodayCourse.end.getTime() + 180 * 60_000;
+
+  const [sibraData, setSibraData] = useState<SibraGtfsDataset | null>(null);
+  const [sibraPrefsTick, setSibraPrefsTick] = useState(0);
+
+  useEffect(() => {
+    const onPrefs = () => setSibraPrefsTick((t) => t + 1);
+    window.addEventListener(SIBRA_PREFS_EVENT, onPrefs);
+    return () => window.removeEventListener(SIBRA_PREFS_EVENT, onPrefs);
+  }, []);
+
+  useEffect(() => {
+    if (!endOfDayBusEnabled || !isEndOfDay || sibraData) return;
+    let active = true;
+    void loadSibraDataset()
+      .then((d) => {
+        if (active) setSibraData(d);
+      })
+      .catch(() => {
+        // ignore silent failure on home card
+      });
+    return () => {
+      active = false;
+    };
+  }, [endOfDayBusEnabled, isEndOfDay, sibraData]);
+
+  const endOfDayBus = (() => {
+    if (!endOfDayBusEnabled || !isEndOfDay || !sibraData || !lastTodayCourse) return null;
+    void sibraPrefsTick;
+    const nowMin = currentParisMinutes(now);
+    const lastEndMin = currentParisMinutes(lastTodayCourse.end);
+    const minDep = Math.max(nowMin - 1, lastEndMin);
+    return {
+      nowMin,
+      lastEnd: lastTodayCourse.end,
+      ...findSavedSibraPassages(sibraData, now, minDep),
+    };
+  })();
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
@@ -229,6 +287,117 @@ export function HomeView({
 
       {/* Main White Grouped Card: Demain / Aujourd'hui */}
       <div style={{ padding: '0 14px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+        {endOfDayBus && (
+          <section className="ios-card" style={{ padding: '14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                {endOfDayBus.route ? (
+                  <span
+                    style={{
+                      minWidth: '28px',
+                      height: '24px',
+                      padding: '0 7px',
+                      borderRadius: '7px',
+                      background: endOfDayBus.route.color,
+                      color: endOfDayBus.route.textColor,
+                      fontWeight: 800,
+                      fontSize: '12px',
+                      display: 'inline-grid',
+                      placeItems: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {endOfDayBus.route.short}
+                  </span>
+                ) : (
+                  <Bus size={17} style={{ color: '#0284c7', flexShrink: 0 }} />
+                )}
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: '14.5px', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    Fin de journée · {endOfDayBus.fromName}
+                    {endOfDayBus.toName ? ` → ${endOfDayBus.toName}` : ''}
+                  </div>
+                  <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>
+                    Dernier cours à {formatTime(endOfDayBus.lastEnd)}
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={onOpenSibraBus}
+                className="btn-secondary"
+                style={{ padding: '5px 10px', borderRadius: '999px', fontSize: '12px', flexShrink: 0 }}
+              >
+                Ligne <ArrowUpRight size={13} />
+              </button>
+            </div>
+
+            {endOfDayBus.passages.length > 0 ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                {endOfDayBus.passages.slice(0, 3).map((p, idx) => {
+                  const waitMin = p.depMin - endOfDayBus.nowMin;
+                  return (
+                    <button
+                      key={`${p.route.id}-${p.depMin}-${idx}`}
+                      type="button"
+                      onClick={onOpenSibraBus}
+                      style={{
+                        border: '1px solid var(--border-subtle)',
+                        borderRadius: '11px',
+                        padding: '8px 10px',
+                        background: 'var(--bg-canvas)',
+                        color: 'var(--text-primary)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '8px',
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                        <span
+                          style={{
+                            minWidth: '28px',
+                            height: '22px',
+                            padding: '0 6px',
+                            borderRadius: '6px',
+                            background: p.route.color,
+                            color: p.route.textColor,
+                            fontWeight: 800,
+                            fontSize: '11.5px',
+                            display: 'grid',
+                            placeItems: 'center',
+                            flexShrink: 0,
+                          }}
+                        >
+                          {p.route.short}
+                        </span>
+                        <span style={{ fontSize: '12.5px', fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                          dir. {p.headsign}
+                        </span>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', flexShrink: 0 }}>
+                        <span style={{ fontSize: '13.5px', fontWeight: 800, color: 'var(--accent)' }}>
+                          {formatMinutes(p.depMin)}
+                        </span>
+                        <span style={{ fontSize: '11.5px', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                          {waitMin <= 0 ? 'Imminent' : `dans ${waitMin}m`}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)', textAlign: 'center', padding: '6px 0' }}>
+                Plus de passage prévu après {formatTime(endOfDayBus.lastEnd)} sur cette ligne.
+              </div>
+            )}
+          </section>
+        )}
+
         <section className="ios-card" style={{ padding: '14px' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
