@@ -2,7 +2,8 @@ import { useMemo, useRef, useState } from 'react';
 import { Calendar, Check, ChevronLeft, ChevronRight, Coffee, List, MoreHorizontal, Settings2, Users, Utensils } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { fetchAndSyncAde } from '../lib/adeSync';
-import { matchesUsmbGroup } from '../lib/icsParser';
+import { deserializeEvents, matchesUsmbGroup, serializeEvents } from '../lib/icsParser';
+import { TEACHER_CALENDARS, type TeacherCalendar } from '../lib/teachersAde';
 import {
   addDays,
   formatDuration,
@@ -40,6 +41,9 @@ export function ScheduleView({ events, allEvents, availableGroups, onSelectCours
   const [friendLabel, setFriendLabel] = useState(() => localStorage.getItem(FRIEND_LABEL_KEY) ?? 'A2');
   const [friendEvents, setFriendEvents] = useState<CourseEvent[]>([]);
   const [loadingFriend, setLoadingFriend] = useState(false);
+  const [activeTeacher, setActiveTeacher] = useState<TeacherCalendar | null>(null);
+  const [teacherEvents, setTeacherEvents] = useState<CourseEvent[]>([]);
+  const [loadingTeacherId, setLoadingTeacherId] = useState<string | null>(null);
   const [calendarMonth, setCalendarMonth] = useState<Date>(
     () => new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1),
   );
@@ -56,8 +60,44 @@ export function ScheduleView({ events, allEvents, availableGroups, onSelectCours
   const activeEvents = useMemo(() => {
     if (peekMode === 'me') return events;
     if (peekMode === 'friend') return friendEvents;
+    if (peekMode.startsWith('teacher:')) return teacherEvents;
     return allEvents.filter((ev) => matchesUsmbGroup(ev.groups, peekMode));
-  }, [peekMode, events, friendEvents, allEvents]);
+  }, [peekMode, events, friendEvents, teacherEvents, allEvents]);
+
+  const handleSelectTeacher = async (teacher: TeacherCalendar) => {
+    const cacheKey = `usmb-teacher-cache-${teacher.id}-v1`;
+    const TTL = 2 * 60 * 60 * 1000; // 2 hours cache per teacher
+    try {
+      const raw = localStorage.getItem(cacheKey);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { ts: number; data: string };
+        if (Date.now() - parsed.ts < TTL) {
+          setTeacherEvents(deserializeEvents(parsed.data));
+          setActiveTeacher(teacher);
+          setPeekMode(`teacher:${teacher.id}`);
+          setShowGroupPopover(false);
+          return;
+        }
+      }
+    } catch {
+      // ignore
+    }
+
+    setLoadingTeacherId(teacher.id);
+    const res = await fetchAndSyncAde(teacher.url, [], { force: true, skipMainCache: true });
+    setTeacherEvents(res.events);
+    setActiveTeacher(teacher);
+    setPeekMode(`teacher:${teacher.id}`);
+    setLoadingTeacherId(null);
+    setShowGroupPopover(false);
+    if (res.events.length > 0) {
+      try {
+        localStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), data: serializeEvents(res.events) }));
+      } catch {
+        // ignore
+      }
+    }
+  };
 
   const handleLoadFriendUrl = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -66,7 +106,7 @@ export function ScheduleView({ events, allEvents, availableGroups, onSelectCours
     localStorage.setItem(FRIEND_URL_KEY, cleaned);
     localStorage.setItem(FRIEND_LABEL_KEY, friendLabel.trim() || 'A2');
     setLoadingFriend(true);
-    const res = await fetchAndSyncAde(cleaned, []);
+    const res = await fetchAndSyncAde(cleaned, [], { force: true, skipMainCache: true });
     setFriendEvents(res.events);
     setPeekMode('friend');
     setLoadingFriend(false);
@@ -168,7 +208,13 @@ export function ScheduleView({ events, allEvents, availableGroups, onSelectCours
           >
             <Users size={16} />
             {peekMode !== 'me' && (
-              <span>{peekMode === 'friend' ? friendLabel || 'A2' : peekMode}</span>
+              <span>
+                {peekMode === 'friend'
+                  ? friendLabel || 'A2'
+                  : peekMode.startsWith('teacher:')
+                    ? activeTeacher?.name ?? 'Prof'
+                    : peekMode}
+              </span>
             )}
           </button>
 
@@ -253,6 +299,37 @@ export function ScheduleView({ events, allEvents, availableGroups, onSelectCours
                   {peekMode === g && <Check size={14} />}
                 </button>
               ))}
+
+              <div style={{ height: '1px', background: 'var(--border-subtle)', margin: '8px 0' }} />
+
+              <div style={{ fontSize: '11.5px', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '6px' }}>
+                Emploi du temps Profs (cache 2h)
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', marginBottom: '8px' }}>
+                {TEACHER_CALENDARS.map((t) => {
+                  const isSel = peekMode === `teacher:${t.id}`;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      disabled={loadingTeacherId === t.id}
+                      onClick={() => void handleSelectTeacher(t)}
+                      style={{
+                        border: '1px solid var(--border-subtle)',
+                        borderRadius: '999px',
+                        padding: '4px 9px',
+                        fontSize: '11.5px',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        background: isSel ? 'var(--accent)' : 'var(--bg-canvas)',
+                        color: isSel ? '#fff' : 'var(--text-primary)',
+                      }}
+                    >
+                      {loadingTeacherId === t.id ? '...' : t.name}
+                    </button>
+                  );
+                })}
+              </div>
 
               <div style={{ height: '1px', background: 'var(--border-subtle)', margin: '8px 0' }} />
 

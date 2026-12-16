@@ -85,7 +85,7 @@ async function fetchRawFeedText(adeUrl: string): Promise<string> {
 export async function fetchAndSyncAde(
   adeUrlInput: string,
   previousEvents: CourseEvent[],
-  options?: { force?: boolean },
+  options?: { force?: boolean; skipMainCache?: boolean },
 ): Promise<SyncResult> {
   // Cooldown: avoid hitting ADE more than once every 10 min on automatic refreshes
   if (!options?.force && previousEvents.length > 0) {
@@ -137,11 +137,13 @@ export async function fetchAndSyncAde(
     const { events, changedCount } = detectChanges(previousEvents, allParsed);
     const syncedAt = Date.now();
 
-    try {
-      localStorage.setItem(CACHE_EVENTS_KEY, serializeEvents(events));
-      localStorage.setItem(CACHE_SYNC_KEY, String(syncedAt));
-    } catch {
-      // Ignore quota errors
+    if (!options?.skipMainCache) {
+      try {
+        localStorage.setItem(CACHE_EVENTS_KEY, serializeEvents(events));
+        localStorage.setItem(CACHE_SYNC_KEY, String(syncedAt));
+      } catch {
+        // Ignore quota errors
+      }
     }
 
     return {

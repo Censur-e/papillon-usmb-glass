@@ -96,7 +96,7 @@ export function ShareCompareDialog({ open, adeUrl, myEvents, onClose }: ShareCom
     }
     setLoadingFriend(true);
     setFriendError(null);
-    const res = await fetchAndSyncAde(cleaned, []);
+    const res = await fetchAndSyncAde(cleaned, [], { force: true, skipMainCache: true });
     if (res.error && res.events.length === 0) {
       setFriendError(res.error);
     } else {
