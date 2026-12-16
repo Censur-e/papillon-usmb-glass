@@ -210,9 +210,11 @@ a,
 /* Papillon Course Row */
 .course-row {
   display: grid;
-  grid-template-columns: 48px 1fr;
+  grid-template-columns: 48px minmax(0, 1fr);
   gap: 10px;
   align-items: center;
+  width: 100%;
+  max-width: 100%;
 }
 
 .course-time-col {
@@ -226,6 +228,9 @@ a,
 
 .course-card {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
   text-align: left;
   border-radius: 20px;
   padding: 12px 14px;

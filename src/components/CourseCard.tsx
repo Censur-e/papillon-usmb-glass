@@ -56,24 +56,25 @@ export function CourseCard({ course, onSelect, isCurrent = false }: CourseCardPr
             style={{
               display: 'flex',
               alignItems: 'center',
-              flexWrap: 'wrap',
               gap: '6px',
               fontSize: '13px',
               fontWeight: 600,
               color: 'var(--card-text)',
               opacity: 0.92,
+              minWidth: 0,
+              overflow: 'hidden',
             }}
           >
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-              <MapPin size={13} />
-              {roomText}
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <MapPin size={13} style={{ flexShrink: 0 }} />
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{roomText}</span>
             </span>
             {teacherText && (
               <>
-                <span style={{ opacity: 0.4 }}>|</span>
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                  <User size={13} />
-                  {teacherText}
+                <span style={{ opacity: 0.4, flexShrink: 0 }}>|</span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <User size={13} style={{ flexShrink: 0 }} />
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{teacherText}</span>
                 </span>
               </>
             )}

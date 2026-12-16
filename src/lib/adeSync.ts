@@ -82,7 +82,28 @@ async function fetchRawFeedText(adeUrl: string): Promise<string> {
   return await res.text();
 }
 
-export async function fetchAndSyncAde(adeUrlInput: string, previousEvents: CourseEvent[]): Promise<SyncResult> {
+export async function fetchAndSyncAde(
+  adeUrlInput: string,
+  previousEvents: CourseEvent[],
+  options?: { force?: boolean },
+): Promise<SyncResult> {
+  // Cooldown: avoid hitting ADE more than once every 10 min on automatic refreshes
+  if (!options?.force && previousEvents.length > 0) {
+    try {
+      const lastTs = Number(localStorage.getItem(CACHE_SYNC_KEY) ?? '0');
+      if (lastTs > 0 && Date.now() - lastTs < 10 * 60 * 1000) {
+        return {
+          events: previousEvents,
+          syncedAt: lastTs,
+          fromCache: true,
+          changedCount: 0,
+        };
+      }
+    } catch {
+      // ignore
+    }
+  }
+
   try {
     const urls = adeUrlInput
       .split(/[\n]+/)

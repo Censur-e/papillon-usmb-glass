@@ -135,20 +135,20 @@ export function App() {
   }, [tasks]);
 
   const runSync = useCallback(
-    async (customUrl?: string) => {
+    async (customUrl?: string, force = false) => {
       const targetUrl = customUrl ?? settings.adeUrl;
       if (!targetUrl) return;
       setIsSyncing(true);
-      const result = await fetchAndSyncAde(targetUrl, events);
+      const result = await fetchAndSyncAde(targetUrl, events, { force: force || Boolean(customUrl) });
       setEvents(result.events);
       setLastSyncAt(result.syncedAt);
       setSyncError(result.error ?? null);
       setIsSyncing(false);
-      if (settings.notificationsEnabled) {
+      if (settings.notificationsEnabled && !result.fromCache) {
         void scheduleCourseNotifications(result.events, true);
       }
     },
-    [settings.adeUrl, events],
+    [settings.adeUrl, settings.notificationsEnabled, events],
   );
 
   // Initial sync & OTA check on mount + dismiss HTML splash screen smoothly
@@ -300,7 +300,7 @@ export function App() {
                     tasks={tasks}
                     isSyncing={isSyncing}
                     syncError={syncError}
-                    onSync={() => void runSync()}
+                    onSync={() => void runSync(undefined, true)}
                     onSelectCourse={setSelectedCourse}
                     onToggleTask={handleToggleTask}
                     onNavigateTab={(tab) => switchTab(tab)}
@@ -347,7 +347,7 @@ export function App() {
                     isApplyingOta={isApplyingOta}
                     otaStatusMsg={otaStatusMsg}
                     onUpdateSettings={updateSettings}
-                    onForceSync={(url) => void runSync(url)}
+                    onForceSync={(url) => void runSync(url, true)}
                     onOpenWidgetsPreview={() => setShowWidgetsPreview(true)}
                     onCheckOta={() => void handleCheckOta()}
                     onApplyOta={() => void handleApplyOta()}
