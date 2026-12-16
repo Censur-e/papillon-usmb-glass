@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import { Check, Copy, QrCode, RefreshCw, Users, X } from 'lucide-react';
 import { fetchAndSyncAde } from '../lib/adeSync';
 import { addDays, formatDuration, formatFullDate, formatTime, toDateKey } from '../lib/dateUtils';
+import { RT1_GROUP_CALENDARS } from '../lib/teachersAde';
 import type { CourseEvent } from '../types';
 import { IosBottomSheet } from './IosBottomSheet';
 
@@ -203,8 +204,21 @@ export function ShareCompareDialog({ open, adeUrl, myEvents, onClose }: ShareCom
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <form onSubmit={handleLoadFriend} className="ios-card" style={{ padding: '14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
               <label style={{ fontSize: '13px', fontWeight: 700 }}>
-                Lien ADE iCal d&apos;un pote
+                Lien ADE iCal d&apos;un pote (ou groupe RT1)
               </label>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '6px' }}>
+                {RT1_GROUP_CALENDARS.map((g) => (
+                  <button
+                    key={g.id}
+                    type="button"
+                    className="btn-secondary"
+                    style={{ padding: '6px 4px', fontSize: '12px' }}
+                    onClick={() => setFriendUrl(g.url)}
+                  >
+                    {g.name}
+                  </button>
+                ))}
+              </div>
               <input
                 className="ios-input"
                 type="url"

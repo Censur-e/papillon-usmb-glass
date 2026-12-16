@@ -3,7 +3,7 @@ import { Calendar, Check, ChevronLeft, ChevronRight, Coffee, List, MoreHorizonta
 import { AnimatePresence, motion } from 'motion/react';
 import { fetchAndSyncAde } from '../lib/adeSync';
 import { deserializeEvents, matchesUsmbGroup, serializeEvents } from '../lib/icsParser';
-import { TEACHER_CALENDARS, type TeacherCalendar } from '../lib/teachersAde';
+import { RT1_GROUP_CALENDARS, TEACHER_CALENDARS, type TeacherCalendar } from '../lib/teachersAde';
 import {
   addDays,
   formatDuration,
@@ -301,6 +301,35 @@ export function ScheduleView({ events, allEvents, availableGroups, onSelectCours
               ))}
 
               <div style={{ height: '1px', background: 'var(--border-subtle)', margin: '8px 0' }} />
+
+              <div style={{ fontSize: '11.5px', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '6px' }}>
+                Groupes RT1 (Initiaux · cache 2h)
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '5px', marginBottom: '8px' }}>
+                {RT1_GROUP_CALENDARS.map((g) => {
+                  const isSel = peekMode === `teacher:${g.id}`;
+                  return (
+                    <button
+                      key={g.id}
+                      type="button"
+                      disabled={loadingTeacherId === g.id}
+                      onClick={() => void handleSelectTeacher(g)}
+                      style={{
+                        border: '1px solid var(--border-subtle)',
+                        borderRadius: '999px',
+                        padding: '5px 4px',
+                        fontSize: '12px',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        background: isSel ? 'var(--accent)' : 'var(--bg-canvas)',
+                        color: isSel ? '#fff' : 'var(--text-primary)',
+                      }}
+                    >
+                      {loadingTeacherId === g.id ? '...' : g.name}
+                    </button>
+                  );
+                })}
+              </div>
 
               <div style={{ fontSize: '11.5px', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: '6px' }}>
                 Emploi du temps Profs (cache 2h)

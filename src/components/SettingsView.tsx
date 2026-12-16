@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Bell, Copy, Download, LayoutGrid, MonitorSmartphone, RefreshCw, RotateCcw, Users } from 'lucide-react';
 import { DEFAULT_USMB_ADE_URL } from '../lib/icsParser';
 import { getInstalledOtaVersion, type OtaManifest } from '../lib/otaUpdater';
+import { RT1_GROUP_CALENDARS } from '../lib/teachersAde';
 import type { AccentId, AppSettings, ColorSchemePref } from '../types';
 
 interface SettingsViewProps {
@@ -88,6 +89,24 @@ export function SettingsView({
           style={{ resize: 'vertical', lineHeight: 1.35 }}
         />
 
+        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+          {RT1_GROUP_CALENDARS.map((g) => (
+            <button
+              key={g.id}
+              type="button"
+              className="btn-secondary"
+              style={{ flex: 1, padding: '7px 6px', fontSize: '12px' }}
+              onClick={() => {
+                setUrlDraft(g.url);
+                onUpdateSettings({ adeUrl: g.url });
+                onForceSync(g.url);
+              }}
+            >
+              RT1 {g.name}
+            </button>
+          ))}
+        </div>
+
         <div style={{ display: 'flex', gap: '8px' }}>
           <button type="submit" className="btn-accent" disabled={isSyncing} style={{ flex: 1 }}>
             <RefreshCw size={15} className={isSyncing ? 'spin' : undefined} />
@@ -102,7 +121,7 @@ export function SettingsView({
               onForceSync(DEFAULT_USMB_ADE_URL);
             }}
           >
-            <RotateCcw size={14} /> RT1 Démo
+            <RotateCcw size={14} /> B1
           </button>
         </div>
 
